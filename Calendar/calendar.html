@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnePoint | Content Calendar</title>
+
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="calendar.css">
+
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+<div class="page-layout">
+    <div id="sidebar-container"></div>
+
+    <main class="page-content calendar-page">
+
+        <!-- PAGE HEADER -->
+        <header class="cal-header">
+            <div>
+                <span class="eyebrow">CONTENT PLANNER</span>
+                <h1>Content calendar</h1>
+            </div>
+            <button class="btn-primary" id="openModalBtn" type="button">
+                <i data-lucide="plus"></i> Add content
+            </button>
+        </header>
+
+        <!-- THEME + TAGLINE -->
+        <section class="theme-row">
+            <div class="theme-field">
+                <label for="campaignTheme">Campaign theme <small id="themeMonth"></small></label>
+                <input type="text" id="campaignTheme" placeholder="Add a campaign theme." maxlength="80">
+            </div>
+            <div class="theme-field">
+                <label for="tagline">Tagline</label>
+                <input type="text" id="tagline" placeholder="Add a tagline." maxlength="120">
+            </div>
+        </section>
+
+        <!-- STATS -->
+        <section class="stats-row">
+            <span><strong id="statPosts">0</strong> posts</span>
+            <span><strong id="statReady">0</strong> ready to review</span>
+            <span><strong id="statCaptions">0</strong> captions needed</span>
+            <span><strong id="statArtworks">0</strong> artworks needed</span>
+        </section>
+
+        <!-- CALENDAR CARD -->
+        <section class="cal-card">
+
+            <div class="cal-toolbar">
+                <div class="cal-nav">
+                    <button class="icon-btn" id="prevMonth" type="button" aria-label="Previous month"><i data-lucide="chevron-left"></i></button>
+                    <h2 id="monthYear">December 2026</h2>
+                    <button class="icon-btn" id="nextMonth" type="button" aria-label="Next month"><i data-lucide="chevron-right"></i></button>
+                    <button class="btn-ghost" id="todayBtn" type="button">Today</button>
+                </div>
+
+                <div class="toolbar-actions">
+                    <div class="view-toggle" role="tablist">
+                        <button type="button" class="active" data-view="calendar"><i data-lucide="layout-grid"></i> Calendar</button>
+                        <button type="button" data-view="list"><i data-lucide="list"></i> List</button>
+                    </div>
+                    <div class="planner-panel-actions">
+                        <button type="button" class="panel-trigger" id="openOverviewBtn"><i data-lucide="chart-no-axes-column"></i><span>Overview</span></button>
+                        <button type="button" class="panel-trigger" id="openFeedbackBtn"><i data-lucide="message-square-text"></i><span>Feedback &amp; approval</span></button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cal-filters">
+                <div class="search-box">
+                    <i data-lucide="search"></i>
+                    <input type="text" id="filterSearch" placeholder="Find content...">
+                </div>
+                <select id="filterReadiness" aria-label="Filter by readiness">
+                    <option value="">All readiness</option>
+                    <option value="ready">Ready to review</option>
+                    <option value="caption">Needs caption</option>
+                    <option value="artwork">Needs artwork</option>
+                </select>
+                <select id="filterChannel" aria-label="Filter by channel">
+                    <option value="">All channels</option>
+                </select>
+                <select id="filterCategory" aria-label="Filter by category">
+                    <option value="">All categories</option>
+                </select>
+            </div>
+
+            <!-- CALENDAR VIEW -->
+            <div id="calendarView">
+                <div class="weekdays">
+                    <div>SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
+                </div>
+                <div class="days-grid" id="calendarDays"></div>
+            </div>
+
+            <!-- LIST VIEW -->
+            <div id="listView" class="list-view hidden"></div>
+
+            <div class="cal-footer">
+                <span class="hint"><i data-lucide="move"></i> Drag cards to move dates · Click to edit</span>
+                <div class="legend">
+                    <span><b class="chip ok">C✓</b> Caption</span>
+                    <span><b class="chip ok">A✓</b> Artwork</span>
+                    <span><b class="chip need">!</b> Needed</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- MONTHLY OVERVIEW -->
+        <section class="accordion panel-overlay" data-acc="overview" role="dialog" aria-modal="true" aria-label="Monthly overview">
+            <button type="button" class="acc-head" aria-expanded="false">
+                <strong>Monthly overview</strong>
+                <span class="acc-sub">Channels, goals &amp; budget <i data-lucide="x"></i></span>
+            </button>
+
+            <div class="acc-body">
+                <div class="acc-inner">
+
+                    <div id="channelTotals" class="channel-totals empty"></div>
+
+                    <div class="budget-row">
+                        <div class="budget-text">
+                            <strong>Media budget</strong>
+                            <span>Planned paid media spend this month</span>
+                        </div>
+                        <div class="budget-input">
+                            <select id="currencySelect" aria-label="Currency">
+                                <option value="₱">₱</option>
+                                <option value="$">$</option>
+                                <option value="A$">A$</option>
+                                <option value="€">€</option>
+                                <option value="£">£</option>
+                            </select>
+                            <input type="text" id="budgetInput" inputmode="decimal" value="0.00" aria-label="Media budget">
+                        </div>
+                    </div>
+
+                    <div class="goals-head">
+                        <span>POSTS BY BUSINESS GOAL</span>
+                        <button type="button" class="link-btn" id="manageGoalsBtn">
+                            <i data-lucide="pencil"></i> <span id="manageGoalsLabel">Manage goals</span>
+                        </button>
+                    </div>
+
+                    <div id="goalList" class="goal-list"></div>
+
+                    <button type="button" class="link-btn add-goal hidden" id="addGoalBtn">
+                        <i data-lucide="plus"></i> Add goal
+                    </button>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- FEEDBACK & APPROVAL -->
+        <section class="accordion panel-overlay" data-acc="feedback" role="dialog" aria-modal="true" aria-label="Feedback and approval">
+            <button type="button" class="acc-head" aria-expanded="false">
+                <strong>Feedback &amp; approval</strong>
+                <span class="acc-sub">Review this month’s plan <i data-lucide="x"></i></span>
+            </button>
+
+            <div class="acc-body">
+                <div class="acc-inner">
+
+                    <p class="fb-intro">Add a calendar note here, or leave feedback on a post.</p>
+
+                    <div class="field">
+                        <label for="feedbackText">Your feedback</label>
+                        <textarea id="feedbackText" rows="3" placeholder="Add a note about this month’s content..."></textarea>
+                    </div>
+
+                    <div class="fb-actions">
+                        <span class="help">Notes are saved on this device.</span>
+                        <button type="button" class="link-btn strong" id="addFeedbackBtn">Add feedback <i data-lucide="arrow-right"></i></button>
+                    </div>
+
+                    <div class="note-list" id="noteList"></div>
+
+                    <div class="approve-block">
+                        <h3>Happy with the plan?</h3>
+                        <p class="fb-intro">Record your approval for this month’s calendar.</p>
+
+                        <form id="approveForm" novalidate>
+                            <div class="approve-row">
+                                <input type="text" id="approveName" placeholder="Your full name" maxlength="80">
+                                <input type="email" id="approveEmail" placeholder="Email address" maxlength="120">
+                            </div>
+                            <p class="form-error" id="approveError" role="alert"></p>
+                            <button type="submit" class="btn-primary block"><i data-lucide="check"></i> Approve calendar</button>
+                        </form>
+
+                        <div class="approved-box hidden" id="approvedBox">
+                            <i data-lucide="badge-check"></i>
+                            <div>
+                                <strong>Calendar approved</strong>
+                                <span id="approvedText"></span>
+                            </div>
+                            <button type="button" class="link-btn" id="revokeBtn">Revoke</button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<!-- CREATE / EDIT MODAL -->
+<div class="modal-overlay" id="contentModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+
+        <div class="modal-head">
+            <div>
+                <span class="eyebrow" id="modalEyebrow">ADD TO YOUR CALENDAR</span>
+                <h2 id="modalTitle">Create new content</h2>
+            </div>
+            <button class="close-btn" id="closeModalBtn" type="button" aria-label="Close"><i data-lucide="x"></i></button>
+        </div>
+
+        <form id="contentForm" novalidate>
+            <div class="modal-body">
+
+                <!-- LEFT COLUMN -->
+                <div class="col-left">
+                    <div class="field">
+                        <label for="fTitle">Content title</label>
+                        <input type="text" id="fTitle" placeholder="Give your content a title" maxlength="100">
+                    </div>
+
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="fDate">Publish date</label>
+                            <input type="date" id="fDate" required>
+                        </div>
+                        <div class="field">
+                            <label for="fTime">Publish time</label>
+                            <input type="time" id="fTime" value="09:00">
+                        </div>
+                    </div>
+
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="fCategory">Content category</label>
+                            <select id="fCategory"></select>
+                        </div>
+                        <div class="field">
+                            <label for="fGoal">Business goal</label>
+                            <select id="fGoal"></select>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>Social media channels <small id="channelCount">0 selected</small></label>
+                        <input type="text" id="channelSearch" placeholder="Find a channel...">
+                        <div class="channel-list" id="channelList"></div>
+
+                        <div class="add-channel">
+                            <input type="text" id="customChannel" placeholder="Another channel name" maxlength="30">
+                            <button type="button" class="btn-outline" id="addChannelBtn">Add channel</button>
+                        </div>
+                        <p class="help">Choose from the list or add any other social platform you use.</p>
+                    </div>
+
+                    <div class="field">
+                        <div class="label-row">
+                            <label for="fCaption">Caption</label>
+                            <button type="button" class="link-btn" id="copyCaptionBtn"><i data-lucide="copy"></i> Copy caption</button>
+                        </div>
+                        <p class="help top">A saved caption marks this asset as ready.</p>
+                        <textarea id="fCaption" rows="5" placeholder="Write the social caption here..."></textarea>
+                    </div>
+                </div>
+
+                <!-- RIGHT COLUMN -->
+                <div class="col-right">
+                    <label class="plain-label">Artwork</label>
+
+                    <div class="art-preview" id="artPreview">
+                        <div class="art-empty" id="artEmpty">
+                            <i data-lucide="image"></i>
+                            <span>No artwork added yet</span>
+                        </div>
+                        <img id="artImg" alt="Artwork preview" class="hidden">
+                    </div>
+
+                    <input type="file" id="fArtwork" accept="image/png,image/jpeg,image/webp" hidden>
+                    <button type="button" class="btn-outline wide" id="uploadBtn"><i data-lucide="image"></i> <span id="uploadLabel">Upload artwork</span></button>
+                    <button type="button" class="link-btn danger hidden" id="removeArtBtn"><i data-lucide="trash-2"></i> Remove artwork</button>
+
+                    <p class="help">PNG, JPG or WebP · up to 2 MB<br>Uploads stay in this browser.</p>
+
+                    <div class="note-box">
+                        <i data-lucide="eye"></i>
+                        <span>Both a caption and artwork are needed for a post to be ready for review.</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn-danger hidden" id="deleteBtn"><i data-lucide="trash-2"></i> Delete</button>
+                <div class="spacer"></div>
+                <button type="button" class="btn-outline" id="cancelBtn">Cancel</button>
+                <button type="submit" class="btn-primary" id="saveBtn">Save content <i data-lucide="check"></i></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="../sidebar.js"></script>
+<script src="calendar.js"></script>
+</body>
+</html>

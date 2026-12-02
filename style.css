@@ -1,0 +1,508 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+
+/* ==============================
+   COLOR PALETTE: RED / WHITE / GREY
+============================== */
+
+:root {
+    --red: #d4202c;
+    --red-dark: #a8161f;
+    --red-soft: #fdeced;
+    --white: #ffffff;
+    --grey-bg: #f6f6f6;
+    --grey-line: #e8e8e8;
+    --grey-text: #626262;
+    --grey-muted: #999999;
+    --ink: #191919;
+}
+
+/* ==============================
+   GLOBAL
+============================== */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Poppins', sans-serif;
+    background: var(--grey-bg);
+    color: var(--ink);
+}
+
+button,
+input,
+textarea,
+select {
+    font-family: inherit;
+}
+
+/* No animation while the saved sidebar state is applied on page load */
+.no-anim,
+.no-anim * {
+    transition: none !important;
+}
+
+/* ==============================
+   PAGE LAYOUT
+============================== */
+
+.page-layout {
+    min-height: 100vh;
+}
+
+.page-content {
+    margin-left: 250px;
+    min-height: 100vh;
+    padding: 30px;
+    transition: margin-left 0.25s ease;
+}
+
+/* Content grows to fill the space when the sidebar is collapsed */
+.page-layout.sidebar-collapsed .page-content {
+    margin-left: 76px;
+}
+
+/* ==============================
+   SIDEBAR
+============================== */
+
+.sidebar {
+    width: 250px;
+    height: 100vh;
+    background: var(--white);
+    border-right: 1px solid var(--grey-line);
+
+    display: flex;
+    flex-direction: column;
+
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100;
+
+    overflow: hidden;
+    transition: width 0.25s ease;
+}
+
+/* ==============================
+   SIDEBAR HEADER
+============================== */
+
+.sidebar-header {
+    height: 76px;
+    min-height: 76px;
+    padding: 0 24px;
+
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    border-bottom: 1px solid #eeeeee;
+}
+
+.brand-icon {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+
+    background: var(--red);
+    color: var(--white);
+    border-radius: 9px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.brand-icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.brand-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    white-space: nowrap;
+}
+
+.brand-info h3 {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    color: #171717;
+}
+
+.brand-info span {
+    font-size: 10px;
+    font-weight: 400;
+    color: #929292;
+}
+
+/* ==============================
+   SIDEBAR CONTENT
+============================== */
+
+.sidebar-content {
+    flex: 1;
+    padding: 29px 12px;
+    overflow-y: auto;
+}
+
+.section-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.3px;
+    color: var(--grey-muted);
+
+    padding: 0 12px;
+    margin-bottom: 17px;
+    white-space: nowrap;
+}
+
+.nav-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.nav-link {
+    width: 100%;
+    height: 41px;
+    min-height: 41px;
+    padding: 0 12px;
+
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    border-radius: 9px;
+    text-decoration: none;
+
+    color: var(--grey-text);
+    font-size: 12px;
+    font-weight: 500;
+
+    white-space: nowrap;
+    transition: all 0.2s ease;
+}
+
+.nav-link svg {
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+}
+
+.nav-link:hover {
+    background: #f5f5f5;
+    color: var(--ink);
+}
+
+.nav-link.active {
+    background: var(--red);
+    color: var(--white);
+    font-weight: 600;
+}
+
+/* ==============================
+   SIDEBAR WORLD CLOCK
+============================== */
+
+.sidebar-clock {
+    flex-shrink: 0;
+    padding: 14px 12px 10px;
+    border-top: 1px solid #eeeeee;
+
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.clock-label {
+    padding: 0 12px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.3px;
+    color: var(--grey-muted);
+    white-space: nowrap;
+}
+
+.clock-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 9px;
+}
+
+/* Philippines (home) row */
+.clock-row.home {
+    background: var(--red-soft);
+}
+
+.clock-place {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.clock-city {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+}
+
+.clock-code {
+    display: none;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    color: var(--grey-muted);
+}
+
+.clock-date {
+    margin-top: 2px;
+    font-size: 10px;
+    color: var(--grey-muted);
+    white-space: nowrap;
+}
+
+.clock-time {
+    display: flex;
+    align-items: baseline;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.clock-hm {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.clock-sec {
+    font-size: 10px;
+    color: var(--grey-muted);
+}
+
+.clock-ampm {
+    margin-left: 4px;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--grey-muted);
+}
+
+.clock-row.home .clock-hm {
+    color: var(--red);
+}
+
+/* ==============================
+   SIDEBAR FOOTER
+============================== */
+
+.sidebar-footer {
+    padding: 12px;
+    border-top: 1px solid #eeeeee;
+
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+
+    flex-shrink: 0;
+}
+
+.footer-link {
+    width: 100%;
+    height: 42px;
+    min-height: 42px;
+    padding: 0 12px;
+
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+
+    text-decoration: none;
+    color: var(--grey-muted);
+
+    font-size: 12px;
+    font-weight: 400;
+
+    cursor: pointer;
+    white-space: nowrap;
+
+    transition: all 0.2s ease;
+}
+
+.footer-link svg {
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+}
+
+.footer-link:hover {
+    background: #f6f6f6;
+    color: #333333;
+}
+
+.footer-link.logout {
+    color: var(--red);
+}
+
+.footer-link.logout:hover {
+    background: var(--red-soft);
+}
+
+/* ==============================
+   COLLAPSED SIDEBAR
+============================== */
+
+.sidebar.collapsed {
+    width: 76px;
+}
+
+/* Center brand icon */
+.sidebar.collapsed .sidebar-header {
+    padding: 0;
+    justify-content: center;
+}
+
+/* Hide text */
+.sidebar.collapsed .brand-info,
+.sidebar.collapsed .section-label,
+.sidebar.collapsed .nav-link span,
+.sidebar.collapsed .footer-link span,
+.sidebar.collapsed .clock-label,
+.sidebar.collapsed .clock-city,
+.sidebar.collapsed .clock-date,
+.sidebar.collapsed .clock-sec {
+    display: none;
+}
+
+/* Collapsed clock: city code + time only */
+.sidebar.collapsed .sidebar-clock {
+    padding: 10px 6px;
+}
+
+.sidebar.collapsed .clock-row {
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    padding: 6px 0;
+}
+
+.sidebar.collapsed .clock-place {
+    align-items: center;
+}
+
+.sidebar.collapsed .clock-code {
+    display: block;
+}
+
+.sidebar.collapsed .clock-time {
+    flex-direction: column;
+    align-items: center;
+}
+
+.sidebar.collapsed .clock-hm {
+    font-size: 12px;
+}
+
+.sidebar.collapsed .clock-ampm {
+    margin-left: 0;
+}
+
+/* Center navigation icons */
+.sidebar.collapsed .nav-link {
+    justify-content: center;
+    padding: 0;
+}
+
+.sidebar.collapsed .footer-link {
+    justify-content: center;
+    padding: 0;
+}
+
+/* Rotate collapse icon */
+.sidebar.collapsed .collapse-icon {
+    transform: rotate(180deg);
+}
+
+/* ==============================
+   RESPONSIVE
+============================== */
+
+@media (max-width: 600px) {
+
+    .sidebar {
+        width: 76px;
+    }
+
+    .sidebar-header {
+        padding: 0;
+        justify-content: center;
+    }
+
+    .brand-info,
+    .section-label,
+    .nav-link span,
+    .footer-link span,
+    .clock-label,
+    .clock-city,
+    .clock-date,
+    .clock-sec {
+        display: none;
+    }
+
+    .sidebar-clock {
+        padding: 10px 6px;
+    }
+
+    .clock-row {
+        flex-direction: column;
+        justify-content: center;
+        gap: 1px;
+        padding: 6px 0;
+    }
+
+    .clock-place {
+        align-items: center;
+    }
+
+    .clock-code {
+        display: block;
+    }
+
+    .clock-time {
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .clock-hm {
+        font-size: 12px;
+    }
+
+    .clock-ampm {
+        margin-left: 0;
+    }
+
+    .nav-link,
+    .footer-link {
+        justify-content: center;
+        padding: 0;
+    }
+
+    .page-content {
+        margin-left: 76px;
+        padding: 20px;
+    }
+
+}

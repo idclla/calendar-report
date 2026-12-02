@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnePoint Calendar</title>
+    <link rel="icon" type="image/x-icon" href="img/logo.ico">
+    <link rel="stylesheet" href="style.css">
+
+    <!-- OPEN STRAIGHT TO THE DASHBOARD -->
+    <meta http-equiv="refresh" content="0; url=login/login.html">
+    <script>
+     window.location.replace('login/login.html');
+    </script>
+</head>
+
+<body>
+
+    <aside class="sidebar" id="sidebar">
+
+        <!-- BRAND HEADER -->
+        <div class="sidebar-header">
+
+            <div class="brand-icon">
+                <svg viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round">
+
+                    <rect x="3.5" y="4.5" width="17" height="16" rx="2"/>
+                    <path d="M7.5 2.5v4M16.5 2.5v4M3.5 9h17"/>
+                    <path d="M8 13h2M14 13h2M8 16.5h2M14 16.5h2"/>
+
+                </svg>
+            </div>
+
+            <div class="brand-info">
+                <h3>OnePoint</h3>
+                <span>Calendar Report</span>
+            </div>
+
+        </div>
+
+
+        <!-- SIDEBAR NAVIGATION -->
+        <div class="sidebar-content">
+
+            <p class="section-label">WORKSPACE</p>
+
+            <nav class="nav-menu">
+
+                <!-- DASHBOARD -->
+                <a href="Dashboard/dashboard.html"
+                    class="nav-link"
+                    data-page="dashboard">
+
+                    <svg viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.7"
+                        stroke-linecap="round"
+                        stroke-linejoin="round">
+
+                        <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+
+                    </svg>
+
+                    <span>Dashboard</span>
+
+                </a>
+
+
+                <!-- CALENDAR -->
+                <a href="Calendar/calendar.html"
+                    class="nav-link"
+                    data-page="calendar">
+
+                    <svg viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.7"
+                        stroke-linecap="round"
+                        stroke-linejoin="round">
+
+                        <rect x="3.5" y="4.5" width="17" height="16" rx="2"/>
+                        <path d="M7.5 2.5v4M16.5 2.5v4M3.5 9h17"/>
+                        <path d="M8 13h2M14 13h2M8 16.5h2M14 16.5h2"/>
+
+                    </svg>
+
+                    <span>Calendar</span>
+
+                </a>
+
+            </nav>
+
+        </div>
+
+
+        <!-- SIDEBAR FOOTER -->
+        <div class="sidebar-footer">
+
+            <!-- COLLAPSE BUTTON -->
+            <button
+                class="footer-link"
+                id="collapseBtn"
+                type="button"
+                aria-label="Collapse sidebar"
+                title="Collapse sidebar">
+
+                <svg
+                    class="collapse-icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round">
+
+                    <rect x="3" y="4" width="18" height="16" rx="1.5"/>
+                    <path d="M9 4v16"/>
+                    <path d="m15 9-3 3 3 3"/>
+
+                </svg>
+
+                <span>Collapse sidebar</span>
+
+            </button>
+
+
+            <!-- LOGOUT -->
+            <a href="login/login.html" class="footer-link logout">
+
+                <svg viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round">
+
+                    <path d="M10 17l5-5-5-5"/>
+                    <path d="M15 12H3"/>
+                    <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>
+
+                </svg>
+
+                <span>Logout</span>
+
+            </a>
+
+        </div>
+
+    </aside>
+
+
+    <!-- SIDEBAR FUNCTIONALITY -->
+    <script>
+
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const sidebar = document.getElementById('sidebar');
+            const collapseBtn = document.getElementById('collapseBtn');
+
+            // GET CURRENT PAGE
+            const currentPage = window.location.pathname
+                .split('/')
+                .pop()
+                .replace('.html', '')
+                .toLowerCase();
+
+            // ACTIVE NAVIGATION
+            document.querySelectorAll('.nav-link').forEach(link => {
+
+                if (link.dataset.page === currentPage) {
+                    link.classList.add('active');
+                }
+
+            });
+
+            // COLLAPSE SIDEBAR
+            collapseBtn.addEventListener('click', () => {
+
+                const collapsed = sidebar.classList.toggle('collapsed');
+
+                collapseBtn.setAttribute(
+                    'aria-label',
+                    collapsed ? 'Expand sidebar' : 'Collapse sidebar'
+                );
+
+                collapseBtn.setAttribute(
+                    'title',
+                    collapsed ? 'Expand sidebar' : 'Collapse sidebar'
+                );
+
+            });
+
+        });
+
+    </script>
+
+</body>
+</html>

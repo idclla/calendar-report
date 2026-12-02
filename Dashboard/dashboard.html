@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnePoint | Dashboard</title>
+
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="dashboard.css">
+
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+<div class="page-layout">
+    <div id="sidebar-container"></div>
+
+    <main class="page-content dashboard-page">
+
+        <!-- DASHBOARD HEADER -->
+        <header class="page-header">
+            <div>
+                <div class="breadcrumb">
+                    <span>Workspace</span>
+                    <i data-lucide="chevron-right"></i>
+                    <strong>Dashboard</strong>
+                </div>
+
+                <h1>Dashboard</h1>
+                <p>Here's what's happening with your projects today.</p>
+            </div>
+
+            <div class="header-actions">
+                <div class="live-date">
+                    <i data-lucide="calendar-days"></i>
+                    <span id="currentDate"></span>
+                </div>
+
+                <div class="avatar">OP</div>
+            </div>
+        </header>
+
+        <!-- OVERVIEW SECTION -->
+        <section class="overview-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Overview</h2>
+                    <p>A quick look at your workspace.</p>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+
+                <!-- TOTAL PROJECTS -->
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <div class="stat-icon blue">
+                            <i data-lucide="folder-kanban"></i>
+                        </div>
+                        <span>Total Projects</span>
+                    </div>
+
+                    <h3>24</h3>
+
+                    <div class="stat-note">
+                        <span class="positive">↑ 12%</span>
+                        vs. last month
+                    </div>
+                </article>
+
+                <!-- IN PROGRESS -->
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <div class="stat-icon orange">
+                            <i data-lucide="clock-3"></i>
+                        </div>
+                        <span>In Progress</span>
+                    </div>
+
+                    <h3>08</h3>
+
+                    <div class="stat-note">
+                        <span class="neutral">— 2</span>
+                        from last month
+                    </div>
+                </article>
+
+                <!-- COMPLETED -->
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <div class="stat-icon green">
+                            <i data-lucide="circle-check"></i>
+                        </div>
+                        <span>Completed</span>
+                    </div>
+
+                    <h3>12</h3>
+
+                    <div class="stat-note">
+                        <span class="positive">↑ 8%</span>
+                        vs. last month
+                    </div>
+                </article>
+
+                <!-- UPCOMING TASKS -->
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <div class="stat-icon purple">
+                            <i data-lucide="calendar-clock"></i>
+                        </div>
+                        <span>Upcoming Tasks</span>
+                    </div>
+
+                    <h3>06</h3>
+
+                    <div class="stat-note">
+                        Scheduled this week
+                    </div>
+                </article>
+
+            </div>
+        </section>
+
+        <!-- PROJECT PROGRESS -->
+        <section class="dashboard-grid">
+
+            <article class="dashboard-card progress-card">
+                <div class="card-heading">
+                    <div>
+                        <h2>Project Progress</h2>
+                        <p>Overall workspace completion.</p>
+                    </div>
+
+                    <span class="progress-percent">75%</span>
+                </div>
+
+                <div class="progress-track">
+                    <div class="progress-fill"></div>
+                </div>
+
+                <div class="progress-caption">
+                    <span>18 of 24 projects completed</span>
+                    <span>75%</span>
+                </div>
+            </article>
+
+        </section>
+
+        <!-- FOOTER -->
+        <footer class="page-footer">
+            © 2026 OnePoint. All rights reserved.
+        </footer>
+
+    </main>
+</div>
+
+<!-- SIDEBAR -->
+<script src="../sidebar.js"></script>
+
+<script>
+    // ===== LIVE DATE =====
+    document.getElementById('currentDate').textContent =
+        new Date().toLocaleDateString('en-US', {
+            weekday: 'short',
+            month: 'long',
+            day: 'numeric',
+            year: 'numeric'
+        });
+
+    // ===== LUCIDE ICONS =====
+    lucide.createIcons();
+</script>
+
+</body>
+</html>
