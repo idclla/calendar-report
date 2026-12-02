@@ -1,6 +1,6 @@
 
 (function () {
-    // Get the project root from the location of sidebar.js.
+    // Get the project root from the location of sidebar.js.//
     const script = document.currentScript;
 
     if (!script || !script.src) {
