@@ -11,120 +11,143 @@
 </head>
 <body class="ad-body">
 
-<header class="ad-top">
-    <div class="ad-brand">
-        <img src="../img/logo.png" alt="1Point BPO">
-        <span class="ad-badge">
-            <span class="ad-badge-dot"></span>
-            Administrator
-        </span>
-    </div>
+    <!-- HEADER -->
+    <header class="ad-top">
+        <div class="ad-top-inner">
+            <a href="#" class="ad-brand">
+                <img src="../img/logo.png" alt="OnePoint Logo">
+                <span class="ad-brand-divider"></span>
+                <span class="ad-brand-label">Admin Portal</span>
+            </a>
 
-    <details class="ad-user">
-        <summary aria-label="Account menu">
-            <span id="adInitials" class="ad-avatar"></span>
-            <span class="ad-user-label">
-                <b id="adName"></b>
-                <small>Administrator</small>
-            </span>
-            <span class="ad-chevron">⌄</span>
-        </summary>
+            <div class="ad-top-right">
+                <span class="ad-role">
+                    <span class="ad-role-dot"></span>
+                    Administrator
+                </span>
 
-        <div class="ad-pop">
-            <div class="ad-who">
-                <b id="adNameMenu"></b>
-                <span>Administrator account</span>
+                <details class="ad-user">
+                    <summary>
+                        <span class="ad-avatar" id="adInitials">A</span>
+                        <span class="ad-user-name" id="adName">Administrator</span>
+                        <span class="ad-chevron">⌄</span>
+                    </summary>
+
+                    <div class="ad-user-menu">
+                        <div class="ad-menu-user">
+                            <span class="ad-avatar ad-menu-avatar" id="adMenuInitials">A</span>
+                            <div>
+                                <strong id="adMenuName">Administrator</strong>
+                                <small>Administrator account</small>
+                            </div>
+                        </div>
+
+                        <div class="ad-menu-divider"></div>
+
+                        <button type="button" id="adSignOut">
+                            <span>↪</span>
+                            Sign out
+                        </button>
+                    </div>
+                </details>
             </div>
-            <button type="button" id="adSignOut">
-                <span>↪</span> Sign out
-            </button>
         </div>
-    </details>
-</header>
+    </header>
 
-<main class="ad-main">
+    <!-- MAIN CONTENT -->
+    <main class="ad-main">
 
-    <div class="ad-breadcrumb">
-        <span>Workspace</span>
-        <span>/</span>
-        <b>Administration</b>
-    </div>
-
-    <div class="ad-head">
-        <div>
-            <span class="ad-eyebrow">ACCOUNT MANAGEMENT</span>
-            <h1 id="adTitle">Accounts</h1>
-            <p id="adBlurb"></p>
-        </div>
-
-        <button type="button" id="adAdd" class="ad-btn primary"></button>
-    </div>
-
-    <section class="ad-overview">
-        <div class="ad-overview-top">
-            <div>
-                <span class="ad-section-label">ACCOUNT OVERVIEW</span>
-                <h2>Workspace accounts</h2>
-                <p>Manage the people who have access to OnePoint.</p>
+        <!-- PAGE INTRO -->
+        <section class="ad-intro">
+            <div class="ad-breadcrumb">
+                <span>Workspace</span>
+                <span class="ad-breadcrumb-separator">/</span>
+                <strong>Administration</strong>
             </div>
-            <span class="ad-overview-icon">▦</span>
-        </div>
 
-        <div class="ad-stats">
-            <div class="ad-stat">
-                <span class="ad-stat-icon red">♙</span>
+            <div class="ad-intro-content">
                 <div>
-                    <span>Project Managers</span>
-                    <strong id="adPmCount">0</strong>
+                    <span class="ad-eyebrow">ADMINISTRATION</span>
+                    <h1>Account Management</h1>
+                    <p>Manage project managers, executives, and client accounts in one place.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ACCOUNT MANAGEMENT -->
+        <section class="ad-management">
+
+            <div class="ad-section-heading">
+                <div>
+                    <h2>Manage accounts</h2>
+                    <p>View, create, and manage user accounts.</p>
+                </div>
+
+                <button type="button" class="ad-add" id="adAdd">
+                    <span>+</span>
+                    Add project manager
+                </button>
+            </div>
+
+            <!-- TABS -->
+            <div class="ad-tabs-wrap">
+                <div class="ad-tabs" id="adTabs" role="tablist"></div>
+            </div>
+
+            <!-- DESCRIPTION -->
+            <div class="ad-list-heading">
+                <div>
+                    <h3 id="adTitle">Project managers</h3>
+                    <p id="adBlurb"></p>
                 </div>
             </div>
 
-            <div class="ad-stat">
-                <span class="ad-stat-icon purple">♔</span>
-                <div>
-                    <span>Executives</span>
-                    <strong id="adExecCount">0</strong>
-                </div>
-            </div>
+            <!-- ACCOUNT LIST -->
+            <div class="ad-list-container" id="adList"></div>
 
-            <div class="ad-stat">
-                <span class="ad-stat-icon blue">♧</span>
-                <div>
-                    <span>Clients</span>
-                    <strong id="adClientCount">0</strong>
-                </div>
-            </div>
-        </div>
-    </section>
+        </section>
 
-    <section class="ad-management">
+        <footer class="ad-footer">
+            <span>© 2026 OnePoint. All rights reserved.</span>
+            <span>Administration Portal</span>
+        </footer>
 
-        <div class="ad-management-head">
-            <div>
-                <span class="ad-section-label">DIRECTORY</span>
-                <h2>Manage accounts</h2>
-                <p>View, create and update account information.</p>
-            </div>
-        </div>
+    </main>
 
-        <nav class="ad-tabs" id="adTabs" aria-label="Account types"></nav>
+    <!-- SCRIPTS -->
+    <script src="../accounts.js"></script>
+    <script src="../auth.js"></script>
+    <script src="admin.js"></script>
 
-        <section id="adList" class="ad-list" aria-live="polite"></section>
+    <!-- Sync the account name in the dropdown without changing admin.js -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const name = document.getElementById('adName');
+            const menuName = document.getElementById('adMenuName');
+            const initials = document.getElementById('adInitials');
+            const menuInitials = document.getElementById('adMenuInitials');
 
-    </section>
+            function syncAdminDetails() {
+                if (name && menuName) {
+                    menuName.textContent = name.textContent;
+                }
 
-    <footer class="ad-foot">
-        <span class="ad-foot-brand">ONEPOINT</span>
-        <span>Administration Portal</span>
-        <span class="ad-foot-dot">•</span>
-        <span>Account Management</span>
-    </footer>
+                if (initials && menuInitials) {
+                    menuInitials.textContent = initials.textContent;
+                }
+            }
 
-</main>
+            syncAdminDetails();
 
-<script src="../accounts.js"></script>
-<script src="../auth.js"></script>
-<script src="admin.js"></script>
+            if (name) {
+                new MutationObserver(syncAdminDetails).observe(name, {
+                    childList: true,
+                    characterData: true,
+                    subtree: true
+                });
+            }
+        });
+    </script>
 
 </body>
 </html>
