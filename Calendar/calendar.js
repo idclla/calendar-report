@@ -1053,6 +1053,209 @@ document.addEventListener('DOMContentLoaded', () => {
         refreshIcons();
     });
 
+    // ===== PRINT MONTH REPORT =====
+    // Builds a printable report in a hidden container; print CSS shows only this container.
+    const printRoot = el('div');
+    printRoot.id = 'printReport';
+    document.body.appendChild(printRoot);
+
+    // Counts items by one key (string) or several keys (array), biggest first.
+    function tally(list, keyFn) {
+        const t = {};
+        list.forEach(i => [].concat(keyFn(i)).forEach(k => { if (k) t[k] = (t[k] || 0) + 1; }));
+        return Object.entries(t).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    }
+
+    function breakdown(title, entries) {
+        const box = el('div', 'pr-break');
+        box.appendChild(el('h4', '', title));
+        if (!entries.length) {
+            box.appendChild(el('p', 'pr-muted', 'None'));
+            return box;
+        }
+        entries.forEach(([name, count]) => {
+            const row = el('div', 'pr-line');
+            row.append(el('span', '', name), el('b', '', count));
+            box.appendChild(row);
+        });
+        return box;
+    }
+
+    function readinessLabel(s) {
+        if (s.ready) return 'Ready to review';
+        if (!s.hasCaption && !s.hasArt) return 'Needs caption & artwork';
+        return s.hasCaption ? 'Needs artwork' : 'Needs caption';
+    }
+
+    function buildReport() {
+        printRoot.innerHTML = '';
+
+        const key = monthKey();
+        const month = items
+            .filter(i => i.date.startsWith(key))
+            .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
+
+        const ready = month.filter(i => status(i).ready).length;
+        const noCaption = month.filter(i => !status(i).hasCaption).length;
+        const noArtwork = month.filter(i => !status(i).hasArt).length;
+
+        const byDay = {};
+        month.forEach(i => { (byDay[i.date] = byDay[i.date] || []).push(i); });
+        const dayKeys = Object.keys(byDay).sort();
+
+        // --- header ---
+        const head = el('header', 'pr-head');
+        head.append(
+            el('span', 'pr-eyebrow', `Content planner · ${client.name}`),
+            el('h1', '', `${monthLabel()} content report`)
+        );
+        const theme = (settings.theme[key] || '').trim();
+        const tagline = (settings.tagline[key] || '').trim();
+        if (theme) head.appendChild(el('p', 'pr-theme', `Campaign theme: ${theme}`));
+        if (tagline) head.appendChild(el('p', 'pr-theme', `Tagline: ${tagline}`));
+        printRoot.appendChild(head);
+
+        // --- overall stats ---
+        printRoot.appendChild(el('h2', '', 'Overall stats'));
+        const stats = el('div', 'pr-stats');
+        [
+            ['Posts', month.length],
+            ['Days with posts', dayKeys.length],
+            ['Ready to review', ready],
+            ['Captions needed', noCaption],
+            ['Artworks needed', noArtwork]
+        ].forEach(([label, value]) => {
+            const s = el('div', 'pr-stat');
+            s.append(el('strong', '', value), el('span', '', label));
+            stats.appendChild(s);
+        });
+        printRoot.appendChild(stats);
+
+        const approval = settings.approval[key];
+        const facts = el('p', 'pr-facts');
+        facts.textContent =
+            `Media budget: ${settings.currency}${money(settings.budget[key])}  ·  ` +
+            (approval
+                ? `Approved by ${approval.name} on ${new Date(approval.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
+                : 'Not yet approved by the client');
+        printRoot.appendChild(facts);
+
+        // --- summary ---
+        printRoot.appendChild(el('h2', '', 'Summary'));
+        let summary;
+        if (!month.length) {
+            summary = `No content is planned for ${monthLabel()} yet.`;
+        } else {
+            const busiest = dayKeys.reduce((best, d) => (byDay[d].length > byDay[best].length ? d : best), dayKeys[0]);
+            const topChannel = tally(month, i => i.channels || [])[0];
+            const parts = [
+                `${month.length} post${month.length === 1 ? ' is' : 's are'} planned across ${dayKeys.length} day${dayKeys.length === 1 ? '' : 's'} in ${monthLabel()}.`,
+                `${ready} ${ready === 1 ? 'is' : 'are'} ready for review; ${noCaption} still ${noCaption === 1 ? 'needs a caption' : 'need captions'} and ${noArtwork} ${noArtwork === 1 ? 'needs artwork' : 'need artwork'}.`,
+                `The busiest day is ${prettyDate(busiest)} with ${byDay[busiest].length} post${byDay[busiest].length === 1 ? '' : 's'}.`
+            ];
+            if (topChannel) parts.push(`The most used channel is ${topChannel[0]} (${topChannel[1]} post${topChannel[1] === 1 ? '' : 's'}).`);
+            summary = parts.join(' ');
+        }
+        printRoot.appendChild(el('p', 'pr-summary', summary));
+
+        // --- breakdowns ---
+        const goalCounts = {};
+        goals().forEach(g => { goalCounts[g] = 0; });
+        month.forEach(i => { if (i.goal) goalCounts[i.goal] = (goalCounts[i.goal] || 0) + 1; });
+
+        const readiness = [
+            ['Ready to review', ready],
+            ['Needs caption only', month.filter(i => !status(i).hasCaption && status(i).hasArt).length],
+            ['Needs artwork only', month.filter(i => status(i).hasCaption && !status(i).hasArt).length],
+            ['Needs caption & artwork', month.filter(i => !status(i).hasCaption && !status(i).hasArt).length]
+        ];
+
+        const grid = el('div', 'pr-grid');
+        grid.append(
+            breakdown('Posts by channel', tally(month, i => i.channels || [])),
+            breakdown('Posts by category', tally(month, i => i.category)),
+            breakdown('Posts by business goal', Object.entries(goalCounts)),
+            breakdown('Readiness', readiness)
+        );
+        printRoot.appendChild(grid);
+
+        // --- daily content ---
+        printRoot.appendChild(el('h2', 'pr-daily-title', 'Daily content'));
+        if (!dayKeys.length) {
+            printRoot.appendChild(el('p', 'pr-muted', 'Nothing has been planned for this month.'));
+        }
+
+        dayKeys.forEach(dateStr => {
+            const list = byDay[dateStr];
+            const d = new Date(`${dateStr}T00:00:00`);
+            const day = el('section', 'pr-day');
+
+            const dh = el('div', 'pr-day-head');
+            dh.append(
+                el('h3', '', d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })),
+                el('span', '', `${list.length} post${list.length === 1 ? '' : 's'}`)
+            );
+            day.appendChild(dh);
+
+            list.forEach(it => {
+                const s = status(it);
+                const post = el('article', 'pr-post');
+
+                if (it.artwork) {
+                    const img = document.createElement('img');
+                    img.src = it.artwork;
+                    img.alt = '';
+                    post.appendChild(img);
+                }
+
+                const body = el('div', 'pr-post-body');
+                const top = el('div', 'pr-post-top');
+                top.append(
+                    el('strong', '', it.title || 'Untitled content'),
+                    el('span', 'pr-badge' + (s.ready ? ' ok' : ''), readinessLabel(s))
+                );
+                const meta = [
+                    formatTime(it.time),
+                    (it.channels || []).join(', ') || 'No channels',
+                    it.category,
+                    it.goal ? `Goal: ${it.goal}` : ''
+                ].filter(Boolean).join(' · ');
+
+                body.append(
+                    top,
+                    el('p', 'pr-meta', meta),
+                    el('p', 'pr-caption' + (s.hasCaption ? '' : ' pr-muted'), s.hasCaption ? it.caption : 'No caption yet.')
+                );
+                post.appendChild(body);
+                day.appendChild(post);
+            });
+
+            printRoot.appendChild(day);
+        });
+
+        printRoot.appendChild(el('footer', 'pr-foot',
+            `Generated ${new Date().toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })} · OnePoint`));
+    }
+
+    function printReport() {
+        buildReport();
+
+        // The page title becomes the suggested file name when saving as PDF.
+        const prevTitle = document.title;
+        document.title = `${client.name} - ${monthLabel()} content report`;
+        const restore = () => {
+            document.title = prevTitle;
+            window.removeEventListener('afterprint', restore);
+        };
+        window.addEventListener('afterprint', restore);
+
+        // Wait for artwork thumbnails to decode so they show up in the print.
+        const imgs = [...printRoot.querySelectorAll('img')].map(img => (img.decode ? img.decode().catch(() => {}) : null));
+        Promise.all(imgs).then(() => window.print());
+    }
+
+    $('printReportBtn').addEventListener('click', printReport);
+
     // ===== INIT =====
     renderAll();
 });

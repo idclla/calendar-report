@@ -1626,3 +1626,88 @@ html { scroll-behavior: smooth; }
 @media (max-width: 800px) {
     .days-grid { grid-auto-rows: minmax(84px, auto); }
 }
+
+
+/* =====================================================================
+   PRINT MONTH REPORT
+   The report is built by calendar.js into #printReport and only shows when printing.
+   ===================================================================== */
+#printReport { display: none; }
+
+@media print {
+    @page { size: A4; margin: 14mm; }
+
+    html, body {
+        height: auto !important;
+        overflow: visible !important;
+        background: #fff !important;
+    }
+    /* hide the whole app (sidebar, calendar, modals) and show only the report */
+    body > *:not(#printReport) { display: none !important; }
+
+    #printReport {
+        display: block;
+        color: #1f1f1f;
+        font-size: 11px;
+        line-height: 1.5;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    #printReport * { box-sizing: border-box; }
+
+    .pr-head { padding-bottom: 12px; margin-bottom: 14px; border-bottom: 2px solid #d4202c; }
+    .pr-eyebrow { display: block; color: #8a6265; font-size: 10px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; }
+    .pr-head h1 { margin: 4px 0 6px; font-size: 26px; font-weight: 700; letter-spacing: -.6px; }
+    .pr-theme { margin: 2px 0 0; color: #4a4a4a; font-size: 12px; }
+
+    #printReport h2 {
+        margin: 18px 0 8px;
+        padding-bottom: 5px;
+        border-bottom: 1px solid #e0e0e0;
+        font-size: 14px;
+        font-weight: 700;
+        break-after: avoid;
+    }
+
+    .pr-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .pr-stat { padding: 10px; border: 1px solid #e0e0e0; border-radius: 6px; background: #fafafa; text-align: center; }
+    .pr-stat strong { display: block; font-size: 20px; line-height: 1.2; }
+    .pr-stat span { color: #6b6b6b; font-size: 10px; }
+
+    .pr-facts { margin: 10px 0 0; color: #4a4a4a; font-size: 11px; white-space: pre-wrap; }
+    .pr-summary { margin: 0; font-size: 12px; line-height: 1.6; }
+
+    .pr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin-top: 14px; }
+    .pr-break { break-inside: avoid; }
+    .pr-break h4 { margin: 0 0 4px; color: #6b6b6b; font-size: 10px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; }
+    .pr-line { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px dotted #ddd; }
+    .pr-line b { font-weight: 700; }
+    .pr-muted { color: #8b8b8b; }
+
+    .pr-daily-title { break-before: page; }
+
+    .pr-day { margin-bottom: 14px; }
+    .pr-day-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 5px 8px;
+        border-left: 3px solid #d4202c;
+        background: #fdeced;
+        break-after: avoid;
+    }
+    .pr-day-head h3 { margin: 0; font-size: 12px; font-weight: 700; }
+    .pr-day-head span { color: #a8161f; font-size: 10px; font-weight: 600; }
+
+    .pr-post { display: flex; gap: 10px; padding: 8px 4px; border-bottom: 1px solid #ececec; break-inside: avoid; }
+    .pr-post img { flex: 0 0 64px; width: 64px; height: 64px; border-radius: 5px; object-fit: cover; }
+    .pr-post-body { flex: 1; min-width: 0; }
+    .pr-post-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .pr-post-top strong { font-size: 12px; }
+    .pr-badge { flex-shrink: 0; padding: 1px 7px; border-radius: 10px; background: #ededed; color: #6b6b6b; font-size: 9px; font-weight: 700; }
+    .pr-badge.ok { background: #fdeced; color: #a8161f; }
+    .pr-meta { margin: 2px 0 4px; color: #6b6b6b; font-size: 10px; }
+    .pr-caption { margin: 0; font-size: 11px; white-space: pre-wrap; word-break: break-word; }
+
+    .pr-foot { margin-top: 20px; padding-top: 8px; border-top: 1px solid #e0e0e0; color: #8b8b8b; font-size: 9px; text-align: center; }
+}
