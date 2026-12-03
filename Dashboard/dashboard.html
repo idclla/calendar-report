@@ -7,6 +7,7 @@
 
     <link rel="stylesheet" href="../style.css">
     <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="clients.css">
 
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -36,7 +37,11 @@
                     <span id="currentDate"></span>
                 </div>
 
-                <div class="avatar">OP</div>
+                <details class="account" id="accountMenu">
+                    <span id="notifMount"></span>
+                    <summary class="avatar" aria-label="Account menu">OP</summary>
+                    <div class="account-pop" id="accountPop"></div>
+                </details>
             </div>
         </header>
 
@@ -153,7 +158,10 @@
 <!-- SIDEBAR -->
 <script src="../sidebar.js"></script>
 
-<!-- CLIENT CARDS (must load before the inline script so its icons get created) -->
+<!-- SIGN-IN + ACCOUNT MENU + CLIENT CARDS (load before the inline script so icons get created) -->
+<script src="../accounts.js"></script>
+<script src="../auth.js"></script>
+<script src="../notifications.js"></script>
 <script src="dashboard.js"></script>
 
 <script>

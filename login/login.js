@@ -1,10 +1,27 @@
-
 document.addEventListener("DOMContentLoaded", () => {
     const loginForm = document.getElementById("loginForm");
     const userInput = document.getElementById("user");
     const passwordInput = document.getElementById("password");
     const togglePassword = document.getElementById("togglePassword");
     const formError = document.getElementById("formError");
+
+    // Never let the browser submit this form itself (it would put the password in the URL).
+    loginForm.addEventListener("submit", event => event.preventDefault());
+
+    // Stop here with a visible message if the shared scripts didn't load.
+    if (typeof Auth === "undefined") {
+        formError.textContent =
+            "auth.js didn't load. Check that accounts.js and auth.js are in the project root.";
+        console.error("Auth is not defined. Check the ../accounts.js and ../auth.js script paths in login.html.");
+        return;
+    }
+
+    // Already signed in on this tab: go straight to the right page.
+    const existing = Auth.current();
+    if (existing) {
+        window.location.replace(Auth.homeFor(existing.role, "../"));
+        return;
+    }
 
     // Show / hide password.
     togglePassword.addEventListener("click", () => {
@@ -43,67 +60,27 @@ document.addEventListener("DOMContentLoaded", () => {
     userInput.addEventListener("input", clearError);
     passwordInput.addEventListener("input", clearError);
 
-    // Demo login.
-    loginForm.addEventListener("submit", event => {
-        event.preventDefault();
-
-        const username = userInput.value.trim();
+    // Sign in.
+    loginForm.addEventListener("submit", () => {
+        const email = userInput.value.trim();
         const password = passwordInput.value;
 
         clearError();
 
-        if (!username || !password) {
-            formError.textContent =
-                "Please enter your username and password.";
+        if (!email || !password) {
+            formError.textContent = "Please enter your email and password.";
             return;
         }
 
-        if (password.length < 6) {
-            formError.textContent =
-                "Your password must contain at least 6 characters.";
+        const result = Auth.login(email, password);
+
+        if (!result) {
+            formError.textContent = "That email or password is incorrect.";
+            passwordInput.value = "";
             passwordInput.focus();
             return;
         }
 
-        // Front-end demo only. This does not authenticate credentials.
-        window.location.href = "../Dashboard/dashboard.html";
+        window.location.href = Auth.homeFor(result.role, "../");
     });
-
-    // Forgot password.
-    forgotPassword.addEventListener("click", event => {
-        event.preventDefault();
-
-        const email = emailInput.value.trim();
-
-        clearError();
-
-        if (!email) {
-            formError.textContent =
-                "Please enter your email address first.";
-            emailInput.focus();
-            return;
-        }
-
-        if (!emailInput.checkValidity()) {
-            formError.textContent =
-                "Please enter a valid email address.";
-            emailInput.focus();
-            return;
-        }
-
-        formError.style.color = "#777777";
-        formError.textContent =
-            "Password reset is not available in this demo.";
-    });
-
-    // Sign up.
-    if (signupLink) {
-        signupLink.addEventListener("click", event => {
-            event.preventDefault();
-
-            formError.style.color = "#777777";
-            formError.textContent =
-                "Registration is not available in this demo.";
-        });
-    }
 });

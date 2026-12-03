@@ -1,9 +1,36 @@
 document.addEventListener('DOMContentLoaded', () => {
     const $ = (id) => document.getElementById(id);
 
+    // ===== WHO IS HERE, AND WHOSE CALENDAR IS THIS =====
+    const LOGIN_URL = '../login/login.html';
+    const DASHBOARD_URL = '../Dashboard/dashboard.html';
+    const ROLE_LABEL = { pm: 'Project manager', exec: 'Executive', client: 'Client' };
+
+    if (typeof Auth === 'undefined') {
+        document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif">auth.js is not loaded. Add ../accounts.js and ../auth.js to calendar.html.</p>';
+        return;
+    }
+    const me = Auth.requireRole(['pm', 'exec', 'client'], LOGIN_URL);
+    if (!me) return;
+
+    // A client always sees their own calendar. PMs and executives choose one with ?client=ID.
+    const params = new URLSearchParams(window.location.search);
+    const clientId = me.role === 'client' ? me.id : Number(params.get('client'));
+    const client = Auth.load().clients.find(c => c.id === clientId);
+    // PMs can only open their own clients' calendars.
+    if (!client || (me.role === 'pm' && client.pmId !== me.id)) {
+        window.location.replace(DASHBOARD_URL);
+        return;
+    }
+
+    const canEdit = me.role === 'pm' || me.role === 'exec';   // clients view, give feedback and approve
+    const canApprove = me.role === 'client';
+    const myKey = `${me.role}:${me.id}`;
+
     // ===== CONSTANTS =====
-    const STORAGE_KEY = 'onepoint-content-items';
-    const SETTINGS_KEY = 'onepoint-content-settings';
+    // Each client has their own saved calendar.
+    const STORAGE_KEY = 'onepoint-content-items:' + clientId;
+    const SETTINGS_KEY = 'onepoint-content-settings:' + clientId;
 
     const DEFAULT_CHANNELS = [
         'Facebook', 'Instagram', 'LinkedIn', 'Threads', 'TikTok', 'YouTube',
@@ -44,8 +71,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ===== STATE =====
     const today = new Date();
-    let viewYear = today.getFullYear();
-    let viewMonth = today.getMonth();
+    const monthParam = (params.get('month') || '').match(/^(\d{4})-(\d{2})$/);   // from a notification link
+    let viewYear = monthParam ? Number(monthParam[1]) : today.getFullYear();
+    let viewMonth = monthParam ? Number(monthParam[2]) - 1 : today.getMonth();
     let view = 'calendar';
     let editingId = null;
     let draftArtwork = null;
@@ -88,6 +116,12 @@ document.addEventListener('DOMContentLoaded', () => {
     function pad(n) { return String(n).padStart(2, '0'); }
     function toDateStr(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
     function monthKey() { return `${viewYear}-${pad(viewMonth + 1)}`; }
+    function monthLabel() {
+        return new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    }
+    function prettyDate(dateStr) {
+        return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
     function allChannels() {
         const used = items.flatMap(i => i.channels || []);
         return [...new Set([...DEFAULT_CHANNELS, ...settings.customChannels, ...used])];
@@ -108,6 +142,112 @@ document.addEventListener('DOMContentLoaded', () => {
         if (className) node.className = className;
         if (text !== undefined) node.textContent = text;
         return node;
+    }
+
+    // ===== NOTIFICATIONS =====
+    // roles: who should hear about it ('client', 'pm' = this client's PM, 'exec' = all executives).
+    // The person who did the thing is never notified about their own action.
+    function tell(roles, title, message, dedupe, month) {
+        Auth.notify({
+            to: Auth.audience(clientId, roles, me),
+            clientId, month, title, message, dedupe
+        });
+    }
+
+    // Content changes. The client only hears about posts that are ready for review;
+    // an executive's changes are also passed on to the client's PM.
+    function announce(kind, item, wasReady) {
+        const verb = { added: 'added', updated: 'updated', moved: 'rescheduled', removed: 'removed' }[kind];
+        const label = `“${item.title}” (${prettyDate(item.date)})`;
+        const month = item.date.slice(0, 7);
+        const nowReady = kind !== 'removed' && status(item).ready;
+
+        if (nowReady && !wasReady) {
+            tell(['client'], 'Post ready to review', `${label} is ready for your review.`, `post:${item.id}`, month);
+        } else if (wasReady) {
+            tell(['client'], `Post ${verb}`, `${me.name} ${verb} ${label}.`, `post:${item.id}`, month);
+        }
+        if (me.role === 'exec') {
+            tell(['pm'], `Content ${verb} by an executive`, `${me.name} ${verb} ${label}.`, `exec:${item.id}`, month);
+        }
+    }
+
+    // ===== PAGE CHROME: heading, account menu, view-only mode =====
+    const eyebrow = document.querySelector('.cal-header .eyebrow');
+    if (eyebrow) eyebrow.textContent = `CONTENT PLANNER · ${client.name.toUpperCase()}`;
+
+    $('calInitials').textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+    $('calName').textContent = me.name;
+    $('calRole').textContent = ROLE_LABEL[me.role] || '';
+    $('calSignOut').addEventListener('click', () => Auth.signOut(LOGIN_URL));
+    $('calPassword').addEventListener('click', () => { $('calAccount').open = false; openPasswordModal(); });
+    document.addEventListener('click', (e) => {
+        const menu = $('calAccount');
+        if (menu.open && !menu.contains(e.target)) menu.open = false;
+    });
+
+    function openPasswordModal() {
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay show';
+        overlay.innerHTML = `
+            <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pwTitle" style="max-width:440px">
+                <div class="modal-head">
+                    <div><span class="eyebrow">ACCOUNT</span><h2 id="pwTitle">Change password</h2></div>
+                    <button class="close-btn" type="button" data-x aria-label="Close"><i data-lucide="x"></i></button>
+                </div>
+                <form id="pwForm" novalidate>
+                    <div style="padding:22px 28px 8px">
+                        <div class="field"><label for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password"></div>
+                        <div class="field"><label for="pwConfirm">Confirm new password</label><input id="pwConfirm" type="password" autocomplete="new-password"></div>
+                        <p class="form-error" id="pwErr" role="alert"></p>
+                    </div>
+                    <div class="modal-foot">
+                        <div class="spacer"></div>
+                        <button type="button" class="btn-outline" data-x>Cancel</button>
+                        <button type="submit" class="btn-primary">Save password</button>
+                    </div>
+                </form>
+            </div>`;
+        document.body.appendChild(overlay);
+        refreshIcons();
+
+        const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+        const onKey = (e) => { if (e.key === 'Escape') close(); };
+        document.addEventListener('keydown', onKey);
+        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
+        overlay.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', close));
+        overlay.querySelector('#pwNew').focus();
+
+        overlay.querySelector('#pwForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const a = overlay.querySelector('#pwNew').value;
+            const b = overlay.querySelector('#pwConfirm').value;
+            const err = overlay.querySelector('#pwErr');
+            if (a.length < 8) { err.textContent = 'Use at least 8 characters.'; return; }
+            if (a !== b) { err.textContent = 'The passwords don’t match.'; return; }
+            if (!Auth.changePassword(a)) { err.textContent = 'Couldn’t update the password. Please sign in again.'; return; }
+            close();
+            alert('Password updated.');
+        });
+    }
+
+    if (!canEdit) {
+        // Clients can look at everything, but not change the plan.
+        $('openModalBtn').classList.add('hidden');
+        $('uploadBtn').classList.add('hidden');
+        $('saveBtn').classList.add('hidden');
+        $('manageGoalsBtn').classList.add('hidden');
+        document.querySelector('.add-channel').classList.add('hidden');
+        $('cancelBtn').textContent = 'Close';
+        $('campaignTheme').readOnly = true;
+        $('tagline').readOnly = true;
+        $('budgetInput').readOnly = true;
+        $('currencySelect').disabled = true;
+        fTitle.readOnly = true;
+        fCaption.readOnly = true;
+        [fDate, fTime, fCategory, fGoal].forEach(x => { x.disabled = true; });
+        const hint = document.querySelector('.hint');
+        if (hint) hint.innerHTML = '<i data-lucide="eye"></i> Click a post to see its caption and artwork';
     }
 
     // ===== FILTERS =====
@@ -153,9 +293,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const card = el('div', 'content-card' + (s.ready ? ' is-ready' : ''));
         card.setAttribute('role', 'button');
         card.tabIndex = 0;
-        card.draggable = true;
+        card.draggable = canEdit;
         card.dataset.id = item.id;
-        card.title = `${item.title || 'Untitled'}: click to edit, drag to move`;
+        card.title = canEdit
+            ? `${item.title || 'Untitled'}: click to edit, drag to move`
+            : `${item.title || 'Untitled'}: click to view`;
 
         card.appendChild(el('span', 'card-title', item.title || 'Untitled content'));
 
@@ -185,17 +327,19 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        card.addEventListener('dragstart', (e) => {
-            draggedId = item.id;
-            card.classList.add('dragging');
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', item.id);
-        });
-        card.addEventListener('dragend', () => {
-            draggedId = null;
-            card.classList.remove('dragging');
-            document.querySelectorAll('.drop-target').forEach(c => c.classList.remove('drop-target'));
-        });
+        if (canEdit) {
+            card.addEventListener('dragstart', (e) => {
+                draggedId = item.id;
+                card.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', item.id);
+            });
+            card.addEventListener('dragend', () => {
+                draggedId = null;
+                card.classList.remove('dragging');
+                document.querySelectorAll('.drop-target').forEach(c => c.classList.remove('drop-target'));
+            });
+        }
 
         return card;
     }
@@ -210,8 +354,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const todayStr = toDateStr(today);
         const visible = items.filter(matches);
 
-        monthYear.textContent = new Date(viewYear, viewMonth, 1)
-            .toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        monthYear.textContent = monthLabel();
 
         for (let i = 0; i < totalCells; i++) {
             const date = new Date(viewYear, viewMonth, i - firstDay + 1);
@@ -228,12 +371,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const top = el('div', 'day-top');
             top.appendChild(el('span', 'day-num', date.getDate()));
 
-            const addBtn = el('button', 'add-day');
-            addBtn.type = 'button';
-            addBtn.setAttribute('aria-label', `Add content on ${dateStr}`);
-            addBtn.innerHTML = '<i data-lucide="plus"></i>';
-            addBtn.addEventListener('click', () => openModal(dateStr));
-            top.appendChild(addBtn);
+            if (canEdit) {
+                const addBtn = el('button', 'add-day');
+                addBtn.type = 'button';
+                addBtn.setAttribute('aria-label', `Add content on ${dateStr}`);
+                addBtn.innerHTML = '<i data-lucide="plus"></i>';
+                addBtn.addEventListener('click', () => openModal(dateStr));
+                top.appendChild(addBtn);
+            }
 
             const events = el('div', 'day-events');
             visible
@@ -243,26 +388,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
             cell.append(top, events);
 
-            // drop target
-            cell.addEventListener('dragover', (e) => {
-                if (!draggedId) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                cell.classList.add('drop-target');
-            });
-            cell.addEventListener('dragleave', (e) => {
-                if (!cell.contains(e.relatedTarget)) cell.classList.remove('drop-target');
-            });
-            cell.addEventListener('drop', (e) => {
-                e.preventDefault();
-                cell.classList.remove('drop-target');
-                const id = draggedId || e.dataTransfer.getData('text/plain');
-                const item = items.find(x => x.id === id);
-                if (item && item.date !== dateStr) {
-                    item.date = dateStr;
-                    if (persist()) renderAll();
-                }
-            });
+            // drop target (only people who can edit can move content)
+            if (canEdit) {
+                cell.addEventListener('dragover', (e) => {
+                    if (!draggedId) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    cell.classList.add('drop-target');
+                });
+                cell.addEventListener('dragleave', (e) => {
+                    if (!cell.contains(e.relatedTarget)) cell.classList.remove('drop-target');
+                });
+                cell.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    cell.classList.remove('drop-target');
+                    const id = draggedId || e.dataTransfer.getData('text/plain');
+                    const item = items.find(x => x.id === id);
+                    if (item && item.date !== dateStr) {
+                        item.date = dateStr;
+                        if (persist()) {
+                            announce('moved', item, status(item).ready);
+                            renderAll();
+                        }
+                    }
+                });
+            }
 
             calendarDays.appendChild(cell);
         }
@@ -279,7 +429,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!rows.length) {
             const empty = el('div', 'list-empty');
             empty.append(el('strong', '', 'No content this month'));
-            empty.append('Use “Add content” to plan your first post.');
+            empty.append(canEdit ? 'Use “Add content” to plan your first post.' : 'Nothing has been planned for this month yet.');
             listView.appendChild(empty);
             return;
         }
@@ -310,8 +460,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderAll() {
         renderStats();
-        $('themeMonth').textContent =
-            new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        $('themeMonth').textContent = monthLabel();
         $('campaignTheme').value = settings.theme[monthKey()] || '';
         $('tagline').value = settings.tagline[monthKey()] || '';
 
@@ -356,10 +505,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     $('campaignTheme').addEventListener('input', (e) => {
+        if (!canEdit) return;
         settings.theme[monthKey()] = e.target.value;
         persist();
     });
     $('tagline').addEventListener('input', (e) => {
+        if (!canEdit) return;
         settings.tagline[monthKey()] = e.target.value;
         persist();
     });
@@ -380,7 +531,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const list = allChannels().filter(c => c.toLowerCase().includes(q));
 
         if (!list.length) {
-            channelList.appendChild(el('div', 'channel-empty', 'No channels match. Add it below.'));
+            channelList.appendChild(el('div', 'channel-empty', canEdit ? 'No channels match. Add it below.' : 'No channels match.'));
         }
 
         list.forEach(name => {
@@ -388,6 +539,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const box = document.createElement('input');
             box.type = 'checkbox';
             box.checked = draftChannels.has(name);
+            box.disabled = !canEdit;
             box.addEventListener('change', () => {
                 if (box.checked) draftChannels.add(name); else draftChannels.delete(name);
                 updateChannelCount();
@@ -406,17 +558,18 @@ document.addEventListener('DOMContentLoaded', () => {
         draftArtwork = dataUrl;
         artImg.classList.toggle('hidden', !dataUrl);
         artEmpty.classList.toggle('hidden', !!dataUrl);
-        removeArtBtn.classList.toggle('hidden', !dataUrl);
+        removeArtBtn.classList.toggle('hidden', !dataUrl || !canEdit);
         uploadLabel.textContent = dataUrl ? 'Replace artwork' : 'Upload artwork';
         if (dataUrl) artImg.src = dataUrl;
     }
 
     function openModal(dateStr, item) {
+        if (!canEdit && !item) return;
         editingId = item ? item.id : null;
 
-        $('modalEyebrow').textContent = item ? 'EDIT YOUR CONTENT' : 'ADD TO YOUR CALENDAR';
-        $('modalTitle').textContent = item ? 'Edit content' : 'Create new content';
-        $('deleteBtn').classList.toggle('hidden', !item);
+        $('modalEyebrow').textContent = !canEdit ? 'CONTENT DETAILS' : item ? 'EDIT YOUR CONTENT' : 'ADD TO YOUR CALENDAR';
+        $('modalTitle').textContent = !canEdit ? 'View content' : item ? 'Edit content' : 'Create new content';
+        $('deleteBtn').classList.toggle('hidden', !item || !canEdit);
 
         fTitle.value = item ? item.title : '';
         fDate.value = item ? item.date : (dateStr || toDateStr(new Date(viewYear, viewMonth,
@@ -463,6 +616,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     function addCustomChannel() {
+        if (!canEdit) return;
         const input = $('customChannel');
         const name = input.value.trim();
         if (!name) return;
@@ -476,10 +630,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ===== ARTWORK UPLOAD (resized to keep storage small) =====
-    $('uploadBtn').addEventListener('click', () => fArtwork.click());
+    $('uploadBtn').addEventListener('click', () => { if (canEdit) fArtwork.click(); });
     removeArtBtn.addEventListener('click', () => { fArtwork.value = ''; setArtwork(null); });
 
     fArtwork.addEventListener('change', () => {
+        if (!canEdit) return;
         const file = fArtwork.files[0];
         if (!file) return;
 
@@ -534,6 +689,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ===== SAVE / DELETE =====
     form.addEventListener('submit', (e) => {
         e.preventDefault();
+        if (!canEdit) return;
 
         const title = fTitle.value.trim();
         if (!title) {
@@ -554,14 +710,20 @@ document.addEventListener('DOMContentLoaded', () => {
             artwork: draftArtwork
         };
 
+        let item;
+        let wasReady = false;
+        const isNew = !editingId;
         if (editingId) {
-            const item = items.find(i => i.id === editingId);
+            item = items.find(i => i.id === editingId);
+            wasReady = status(item).ready;
             Object.assign(item, data);
         } else {
-            items.push({ id: String(Date.now()) + Math.random().toString(36).slice(2, 6), ...data });
+            item = { id: String(Date.now()) + Math.random().toString(36).slice(2, 6), ...data };
+            items.push(item);
         }
 
         if (!persist()) return;
+        announce(isNew ? 'added' : 'updated', item, wasReady);
 
         // jump to the saved month so the new card is visible
         const d = new Date(`${data.date}T00:00:00`);
@@ -575,11 +737,14 @@ document.addEventListener('DOMContentLoaded', () => {
     fTitle.addEventListener('input', () => fTitle.classList.remove('invalid'));
 
     $('deleteBtn').addEventListener('click', () => {
+        if (!canEdit) return;
         const item = items.find(i => i.id === editingId);
         if (!item) return;
         if (!confirm(`Delete "${item.title}"?`)) return;
+        const wasReady = status(item).ready;
         items = items.filter(i => i.id !== editingId);
         persist();
+        announce('removed', item, wasReady);
         closeModal();
         renderAll();
     });
@@ -662,7 +827,7 @@ document.addEventListener('DOMContentLoaded', () => {
         box.innerHTML = '';
         if (!entries.length) {
             box.className = 'channel-totals empty';
-            box.textContent = 'Channel totals will appear when you add content.';
+            box.textContent = canEdit ? 'Channel totals will appear when you add content.' : 'Channel totals will appear once content is planned.';
         } else {
             box.className = 'channel-totals';
             entries.forEach(([name, count]) => {
@@ -682,7 +847,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const list = $('goalList');
         list.innerHTML = '';
         $('manageGoalsLabel').textContent = draftGoals ? 'Done' : 'Manage goals';
-        $('addGoalBtn').classList.toggle('hidden', !draftGoals || draftGoals.length >= 8);
+        $('addGoalBtn').classList.toggle('hidden', !canEdit || !draftGoals || draftGoals.length >= 8);
 
         if (draftGoals) {
             draftGoals.forEach((g, idx) => {
@@ -720,12 +885,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     $('currencySelect').addEventListener('change', (e) => {
+        if (!canEdit) return;
         settings.currency = e.target.value;
         persist();
     });
 
     $('budgetInput').addEventListener('focus', (e) => e.target.select());
     $('budgetInput').addEventListener('change', (e) => {
+        if (!canEdit) return;
         const value = parseFloat(String(e.target.value).replace(/,/g, ''));
         settings.budget[monthKey()] = isFinite(value) && value > 0 ? value : 0;
         e.target.value = money(settings.budget[monthKey()]);
@@ -754,13 +921,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     $('manageGoalsBtn').addEventListener('click', () => {
+        if (!canEdit) return;
         if (draftGoals) finishGoals();
         else draftGoals = goals().map(name => ({ orig: name, name }));
         renderAll();
     });
 
     $('addGoalBtn').addEventListener('click', () => {
-        if (!draftGoals || draftGoals.length >= 8) return;
+        if (!canEdit || !draftGoals || draftGoals.length >= 8) return;
         draftGoals.push({ orig: null, name: '' });
         renderOverview();
         refreshIcons();
@@ -778,31 +946,40 @@ document.addEventListener('DOMContentLoaded', () => {
             const row = el('div', 'note-item');
             const body = el('div');
             body.appendChild(el('div', 'note-text', note.text));
-            body.appendChild(el('span', 'note-date',
-                new Date(note.at).toLocaleString('en-US', {
-                    month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
-                })));
-
-            const del = el('button', 'goal-remove');
-            del.type = 'button';
-            del.setAttribute('aria-label', 'Delete note');
-            del.innerHTML = '<i data-lucide="trash-2"></i>';
-            del.addEventListener('click', () => {
-                settings.notes[monthKey()] = notes.filter(n => n.id !== note.id);
-                persist();
-                renderFeedback();
-                refreshIcons();
+            const when = new Date(note.at).toLocaleString('en-US', {
+                month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
             });
+            body.appendChild(el('span', 'note-date', (note.by ? `${note.by} · ` : '') + when));
+            row.appendChild(body);
 
-            row.append(body, del);
+            // People can delete their own notes. Older notes with no author can be removed by the team.
+            if (note.byKey === myKey || (!note.byKey && canEdit)) {
+                const del = el('button', 'goal-remove');
+                del.type = 'button';
+                del.setAttribute('aria-label', 'Delete note');
+                del.innerHTML = '<i data-lucide="trash-2"></i>';
+                del.addEventListener('click', () => {
+                    settings.notes[monthKey()] = notes.filter(n => n.id !== note.id);
+                    persist();
+                    renderFeedback();
+                    refreshIcons();
+                });
+                row.appendChild(del);
+            }
             list.appendChild(row);
         });
 
+        // Only the client approves the month; everyone can see the result.
         const approval = settings.approval[monthKey()];
-        $('approveForm').classList.toggle('hidden', !!approval);
+        $('approveIntro').textContent = canApprove
+            ? 'Record your approval for this month’s calendar.'
+            : 'Only the client can approve this month’s calendar.';
+        $('approveIntro').classList.toggle('hidden', !!approval);
+        $('approveBtn').classList.toggle('hidden', !canApprove || !!approval);
         $('approvedBox').classList.toggle('hidden', !approval);
+        $('revokeBtn').classList.toggle('hidden', !canApprove);
         if (approval) {
-            $('approvedText').textContent = `${approval.name} (${approval.email}) on ` +
+            $('approvedText').textContent = `${approval.name}${approval.email ? ` (${approval.email})` : ''} on ` +
                 new Date(approval.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
         }
     }
@@ -813,47 +990,37 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!text) { box.focus(); return; }
         const key = monthKey();
         settings.notes[key] = settings.notes[key] || [];
-        settings.notes[key].push({ id: String(Date.now()), text, at: new Date().toISOString() });
+        settings.notes[key].push({
+            id: String(Date.now()), text, at: new Date().toISOString(),
+            by: me.name, byKey: myKey
+        });
         if (!persist()) return;
+
+        // A client's feedback goes to their PM and the executives; the team's notes go to the client.
+        const roles = me.role === 'client' ? ['pm', 'exec'] : me.role === 'pm' ? ['client'] : ['client', 'pm'];
+        const snippet = text.length > 90 ? text.slice(0, 90) + '…' : text;
+        tell(roles, 'New feedback', `${me.name} on ${monthLabel()}: “${snippet}”`, null, key);
+
         box.value = '';
         renderFeedback();
         refreshIcons();
     });
 
-    $('approveForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const nameEl = $('approveName');
-        const emailEl = $('approveEmail');
-        const name = nameEl.value.trim();
-        const email = emailEl.value.trim();
-        const error = $('approveError');
-
-        nameEl.classList.toggle('invalid', !name);
-        emailEl.classList.remove('invalid');
-
-        if (!name || !email) {
-            error.textContent = 'Please enter your full name and email address.';
-            if (!email) emailEl.classList.add('invalid');
-            return;
-        }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            error.textContent = 'Please enter a valid email address.';
-            emailEl.classList.add('invalid');
-            return;
-        }
-        error.textContent = '';
-        settings.approval[monthKey()] = { name, email, at: new Date().toISOString() };
+    $('approveBtn').addEventListener('click', () => {
+        if (!canApprove) return;
+        settings.approval[monthKey()] = { name: me.name, email: me.email || '', at: new Date().toISOString() };
         if (!persist()) return;
-        nameEl.value = '';
-        emailEl.value = '';
+        tell(['pm', 'exec'], 'Calendar approved', `${me.name} approved the ${monthLabel()} calendar.`, null, monthKey());
         renderFeedback();
         refreshIcons();
     });
 
     $('revokeBtn').addEventListener('click', () => {
+        if (!canApprove) return;
         if (!confirm('Remove the approval for this month?')) return;
         delete settings.approval[monthKey()];
         persist();
+        tell(['pm', 'exec'], 'Approval removed', `${me.name} removed their approval of the ${monthLabel()} calendar.`, null, monthKey());
         renderFeedback();
         refreshIcons();
     });

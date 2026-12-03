@@ -1,4 +1,3 @@
-
 (function () {
     const script = document.currentScript;
 
@@ -272,8 +271,6 @@
             }
 
         });
-
-        // SIDEBAR COLLAPSE / EXPAND
         function setCollapsed(collapsed) {
 
             sidebar.classList.toggle("collapsed", collapsed);
@@ -347,5 +344,3 @@
     } else {
         init();
     }
-
-})();
