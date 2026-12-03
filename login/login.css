@@ -101,6 +101,11 @@ a {
    BRAND
 ========================================= */
 
+
+/* =========================================
+   BRAND
+========================================= */
+
 .brand {
     display: inline-flex;
     align-items: center;
@@ -116,24 +121,47 @@ a {
     justify-content: center;
     width: 40px;
     height: 40px;
-    border-radius: 11px;
-    color: #ffffff;
-    background: var(--red);
+    flex-shrink: 0;
+    background: transparent;
 }
 
-.brand-icon svg {
-    width: 21px;
-    height: 21px;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+.brand-icon img {
+    display: block;
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
 }
 
 .brand-text {
     display: flex;
     flex-direction: column;
     gap: 1px;
+}
+
+.brand-text strong {
+    color: #252525;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+}
+
+.brand-text small {
+    color: #999999;
+    font-size: 10px;
+    font-weight: 400;
+}
+
+.brand-text strong {
+    color: #252525;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+}
+
+.brand-text small {
+    color: #999999;
+    font-size: 10px;
+    font-weight: 400;
 }
 
 .brand-text strong {
