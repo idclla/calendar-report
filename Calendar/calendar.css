@@ -1574,3 +1574,55 @@ html { scroll-behavior: smooth; }
 .cal-account-pop button:hover { background: #fdeced; color: #d4202c; }
 .modal input[type="password"] { display: block; width: 100%; height: 42px; padding: 0 12px; border: 1px solid #e6e6e6; border-radius: 8px; background: var(--field); font: inherit; font-size: 13px; outline: none; }
 .modal input[type="password"]:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(212, 32, 44, .14); }
+
+
+/* =====================================================================
+   EVEN, ROOMIER DAY BOXES (page scrolls instead of squishing rows)
+   Keep this block at the very bottom so it overrides the rules above.
+   ===================================================================== */
+.calendar-page {
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+    padding-bottom: 40px;
+}
+.cal-card { flex: none; overflow: hidden; }
+#calendarView { flex: none; }
+.days-grid {
+    flex: none;
+    overflow: visible;
+    grid-auto-rows: minmax(130px, auto);   /* every row at least this tall, so they look even */
+}
+.day-cell { overflow: visible; }
+.day-events {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+}
+
+/* ===== COMPACT ROWS (when a day has 2+ posts) ===== */
+.content-card.compact {
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+.content-card.compact .card-meta { display: none; }
+.content-card.compact .card-title { font-size: 11px; font-weight: 600; }
+
+.more-btn {
+    align-self: flex-start;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--red-dark);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.more-btn:hover { background: var(--red-soft); }
+
+@media (max-width: 800px) {
+    .days-grid { grid-auto-rows: minmax(84px, auto); }
+}

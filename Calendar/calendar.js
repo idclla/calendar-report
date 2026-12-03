@@ -79,6 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let draftArtwork = null;
     let draftChannels = new Set();
     let draggedId = null;
+    const expandedDays = new Set();   // days where "+N more" was opened
 
     let items = load(STORAGE_KEY, []);
     let settings = load(SETTINGS_KEY, { theme: {}, tagline: {}, customChannels: [] });
@@ -288,9 +289,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ===== CONTENT CARD =====
-    function buildCard(item) {
+    // compact = true shows a slim, title-only row (used when a day has 2+ posts)
+    function buildCard(item, compact = false) {
         const s = status(item);
-        const card = el('div', 'content-card' + (s.ready ? ' is-ready' : ''));
+        const card = el('div', 'content-card' + (s.ready ? ' is-ready' : '') + (compact ? ' compact' : ''));
         card.setAttribute('role', 'button');
         card.tabIndex = 0;
         card.draggable = canEdit;
@@ -381,10 +383,36 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             const events = el('div', 'day-events');
-            visible
+            const dayItems = visible
                 .filter(it => it.date === dateStr)
-                .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
-                .forEach(it => events.appendChild(buildCard(it)));
+                .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+
+            const MAX_SHOWN = 3;
+            const multi = dayItems.length > 1;                      // 2+ posts → compact rows
+            const collapsed = dayItems.length > MAX_SHOWN && !expandedDays.has(dateStr);
+            const shown = collapsed ? dayItems.slice(0, MAX_SHOWN - 1) : dayItems;
+
+            shown.forEach(it => events.appendChild(buildCard(it, multi)));
+
+            if (collapsed) {
+                const more = el('button', 'more-btn', `+${dayItems.length - shown.length} more`);
+                more.type = 'button';
+                more.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    expandedDays.add(dateStr);
+                    renderCalendar();
+                });
+                events.appendChild(more);
+            } else if (dayItems.length > MAX_SHOWN) {
+                const less = el('button', 'more-btn', 'Show less');
+                less.type = 'button';
+                less.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    expandedDays.delete(dateStr);
+                    renderCalendar();
+                });
+                events.appendChild(less);
+            }
 
             cell.append(top, events);
 
