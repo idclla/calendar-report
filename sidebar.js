@@ -226,13 +226,24 @@
             }
         }
 
-        // Logout must end the session, otherwise the login page would send them straight back in.
+        // Logout confirmation
         const logoutLink = container.querySelector(".logout");
 
         logoutLink.addEventListener("click", (event) => {
+            event.preventDefault();
+
+            const confirmLogout = window.confirm(
+                "Are you sure you want to log out?"
+            );
+
+            if (!confirmLogout) {
+                return;
+            }
+
             if (typeof Auth !== "undefined") {
-                event.preventDefault();
                 Auth.signOut(loginUrl);
+            } else {
+                window.location.href = loginUrl;
             }
         });
 
