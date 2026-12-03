@@ -1561,3 +1561,16 @@ html { scroll-behavior: smooth; }
     .day-cell { padding: 6px; }
     .content-card { padding: 5px 6px; }
 }
+/* Header actions, account menu, password field */
+.cal-header-actions { display: flex; align-items: center; gap: 10px; }
+.cal-account { position: relative; }
+.cal-account > summary { list-style: none; cursor: pointer; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--grey-2); color: var(--ink); font-size: 12px; font-weight: 700; }
+.cal-account > summary::-webkit-details-marker { display: none; }
+.cal-account-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 600; min-width: 210px; padding: 6px; border: 1px solid #ececec; border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.cal-account-who { display: grid; padding: 8px 12px 10px; margin-bottom: 4px; border-bottom: 1px solid #f0f0f0; }
+.cal-account-who b { font-size: 12px; }
+.cal-account-who span { color: #959595; font-size: 10px; }
+.cal-account-pop button { display: block; width: 100%; padding: 9px 12px; border: 0; border-radius: 7px; background: none; color: #2f2f2f; font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
+.cal-account-pop button:hover { background: #fdeced; color: #d4202c; }
+.modal input[type="password"] { display: block; width: 100%; height: 42px; padding: 0 12px; border: 1px solid #e6e6e6; border-radius: 8px; background: var(--field); font: inherit; font-size: 13px; outline: none; }
+.modal input[type="password"]:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(212, 32, 44, .14); }

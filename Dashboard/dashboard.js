@@ -1,284 +1,429 @@
-'use strict';
-/* Client cards for the dashboard.
-   Reads the same data the calendar app saves in this browser (localStorage "cc-portal-v2"). */
+/* Dashboard: account menu (change password, sign out), client cards, and Add client.
+   Reads and writes the same data as the rest of the app (localStorage "cc-portal-v2").
+   Wrapped in a function so its names can't clash with sidebar.js or other scripts.
+   Styles for the menu and pop-up forms are injected from here, so no extra CSS is needed. */
+(() => {
+    'use strict';
 
-/* Change these two paths to match your folders. The client id is added as ?client=ID */
-const CALENDAR_URL = '../calendar/calendar.html';
-const BUDGET_URL = '../budget/budget.html';
+    /* Paths from this page. Folder names are case-sensitive on most web servers. */
+    const LOGIN_URL = '../login/login.html';
+    const CALENDAR_URL = '../Calendar/calendar.html';
+    const BUDGET_URL = '';   // no Budget page yet. Set a path here and the "Budget & goals" button appears.
 
-const DATA_KEY = 'cc-portal-v2';
-const DONE_STATUSES = ['approved', 'published', 'done'];
+    const DATA_KEY = 'cc-portal-v2';
+    const DONE_STATUSES = ['approved', 'published', 'done'];
+    const ROLE_LABEL = { admin: 'Administrator', exec: 'Executive', pm: 'Project manager', client: 'Client' };
 
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const $ = (s, e = document) => e.querySelector(s);
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const icons = () => { if (window.lucide) window.lucide.createIcons(); };
 
-function loadData() {
-    try { return JSON.parse(localStorage.getItem(DATA_KEY)) || {}; } catch (e) { return {}; }
-}
+    /* Who is signed in. Anyone who isn't (admins included, they have their own page) is sent to the login page. */
+    const me = typeof Auth !== 'undefined' ? Auth.requireRole(['pm', 'exec'], LOGIN_URL) : null;
+    if (typeof Auth === 'undefined') console.error('auth.js is not loaded. Add ../accounts.js and ../auth.js to dashboard.html.');
+    if (!me) return;
 
-/* Progress = share of the client's content posts that are approved or published. */
-function clientStats(client, posts) {
-    const mine = posts.filter(p => p.clientId === client.id && p.type !== 'activity');
-    const done = mine.filter(p => DONE_STATUSES.includes(p.status)).length;
-    const count = status => mine.filter(p => p.status === status).length;
-    return {
-        total: mine.length,
-        done,
-        pct: mine.length ? Math.round(done / mine.length * 100) : 0,
-        pending: count('pending'),
-        revisions: count('revision')
-    };
-}
-
-function clientCard(client, posts) {
-    const s = clientStats(client, posts);
-    const initials = client.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
-    const q = '?client=' + encodeURIComponent(client.id);
-
-    return `
-    <article class="dashboard-card client-card">
-        <div class="client-head">
-            <div class="client-avatar" aria-hidden="true">${esc(initials)}</div>
-            <div class="client-id">
-                <h3>${esc(client.name)}</h3>
-                <p>${esc(client.email || '')}</p>
-            </div>
-        </div>
-
-        <div class="client-chips">
-            <span><b>${s.pending}</b> pending</span>
-            <span><b>${s.revisions}</b> revisions</span>
-            <span><b>${s.total}</b> posts</span>
-        </div>
-
-        <div class="client-progress">
-            <div class="progress-track" role="progressbar" aria-label="${esc(client.name)} progress"
-                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="${s.pct}">
-                <div class="progress-fill" style="width:${s.pct}%"></div>
-            </div>
-            <div class="progress-caption">
-                <span>${s.done} of ${s.total} posts approved</span>
-                <span>${s.pct}%</span>
-            </div>
-        </div>
-
-        <div class="client-actions">
-            <a class="client-btn primary" href="${CALENDAR_URL}${q}">
-                <i data-lucide="calendar"></i> Open calendar
-            </a>
-            <a class="client-btn" href="${BUDGET_URL}${q}">
-                <i data-lucide="wallet"></i> Budget &amp; goals
-            </a>
-        </div>
-    </article>`;
-}
-
-function renderClients() {
-    const grid = document.getElementById('clientGrid');
-    if (!grid) return;
-
-    const data = loadData();
-    const clients = Array.isArray(data.clients) ? data.clients : [];
-    const posts = Array.isArray(data.posts) ? data.posts : [];
-    const q = (document.getElementById('clientSearch')?.value || '').trim().toLowerCase();
-    const shown = clients.filter(c => (c.name || '').toLowerCase().includes(q));
-
-    grid.innerHTML = shown.length
-        ? shown.map(c => clientCard(c, posts)).join('')
-        : `<p class="client-empty">${clients.length ? 'No clients match your search.' : 'No clients yet. Clients you add will appear here.'}</p>`;
-
-    if (window.lucide) lucide.createIcons();
-}
-
-document.getElementById('clientSearch')?.addEventListener('input', renderClients);
-/* Keep the cards up to date if the calendar app changes data in another tab */
-window.addEventListener('storage', e => { if (e.key === DATA_KEY) renderClients(); });
-renderClients();
-
-
-/* ========================================
-   ADD CLIENT
-======================================== */
-
-const genPw = () => {
-    const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    return [...crypto.getRandomValues(new Uint32Array(10))].map(n => chars[n % chars.length]).join('');
-};
-
-function saveData(data) {
-    try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); return true; } catch (e) { return false; }
-}
-
-function showToast(message) {
-    let t = document.getElementById('cmToast');
-    if (!t) { t = document.createElement('div'); t.id = 'cmToast'; t.className = 'cm-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
-    t.textContent = message;
-    t.classList.add('show');
-    clearTimeout(showToast.timer);
-    showToast.timer = setTimeout(() => t.classList.remove('show'), 2600);
-}
-
-function copyLogin(email, password) {
-    const text = `Email: ${email}\nPassword: ${password}`;
-    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
-        .then(() => showToast('Login details copied.'), () => showToast('Couldn’t copy. Select the details and copy them manually.'));
-}
-
-function closeClientModal() {
-    document.getElementById('clientModal')?.remove();
-    document.removeEventListener('keydown', onModalKey);
-}
-function onModalKey(e) { if (e.key === 'Escape') closeClientModal(); }
-
-/* Returns an error {field, message} or the cleaned values */
-function validateClient(data) {
-    const name = document.getElementById('cf-name').value.trim();
-    const email = document.getElementById('cf-email').value.trim();
-    const password = document.getElementById('cf-pw').value.trim();
-    const phone = document.getElementById('cf-phone').value.trim();
-    let website = document.getElementById('cf-web').value.trim();
-    const fail = (field, message) => ({ error: { field, message } });
-
-    if (!name) return fail('cf-name', 'Enter the client name.');
-    if (!/^\S+@\S+\.\S+$/.test(email)) return fail('cf-email', 'Enter a valid login email.');
-    if ((data.clients || []).some(c => (c.name || '').toLowerCase() === name.toLowerCase())) return fail('cf-name', 'A client with that name already exists.');
-
-    const admins = typeof ADMIN_ACCOUNTS !== 'undefined' ? ADMIN_ACCOUNTS : [];
-    const used = [...(data.clients || []), ...(data.pms || []), ...(data.execs || []), ...admins]
-        .some(u => (u.email || '').toLowerCase() === email.toLowerCase());
-    if (used) return fail('cf-email', 'That email is already used by another account.');
-
-    if (password.length < 8) return fail('cf-pw', 'The temporary password needs at least 8 characters.');
-    if (phone && !/^[+\d][\d\s().-]{5,}$/.test(phone)) return fail('cf-phone', 'Enter a valid contact number, or leave it blank.');
-
-    if (website) {
-        if (!/^https?:\/\//i.test(website)) website = 'https://' + website;
-        let ok = false;
-        try { ok = /\./.test(new URL(website).hostname); } catch (e) { }
-        if (!ok) return fail('cf-web', 'Enter a valid website address, or leave it blank.');
+    function loadData() {
+        try { return JSON.parse(localStorage.getItem(DATA_KEY)) || {}; } catch (e) { return {}; }
     }
-    return { name, email, password, phone, website };
-}
+    function saveData(data) {
+        try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); return true; } catch (e) { return false; }
+    }
 
-function openClientModal() {
-    closeClientModal();
-    const modal = document.createElement('div');
-    modal.id = 'clientModal';
-    modal.className = 'cm-backdrop';
-    modal.innerHTML = `
-    <div class="cm-sheet" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
-        <div class="cm-head">
-            <div>
-                <h2 id="cmTitle">Add client</h2>
-                <p>Create their login, then share the details with them.</p>
-            </div>
-            <button type="button" class="cm-x" data-cm="close" aria-label="Close"><i data-lucide="x"></i></button>
-        </div>
+    /* ========================================
+       STYLES (menu + pop-up forms)
+    ======================================== */
+    const CSS = `
+.account{position:relative}
+.account>summary{list-style:none;cursor:pointer;user-select:none}
+.account>summary::-webkit-details-marker{display:none}
+.account-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:50;min-width:220px;padding:6px;border:1px solid #ececec;border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.account-who{display:grid;padding:8px 12px 10px;margin-bottom:4px;border-bottom:1px solid #f0f0f0}
+.account-who b{font-size:12px;font-weight:600}
+.account-who span{color:#959595;font-size:10px}
+.account-pop button{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border:0;border-radius:7px;background:none;color:#2f2f2f;font:inherit;font-size:11px;font-weight:600;text-align:left;cursor:pointer}
+.account-pop button:hover{background:#fdeced;color:#d4202c}
+.account-pop button svg{width:14px;height:14px}
+.cm-backdrop{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:16px;background:rgba(28,28,30,.45)}
+.cm-sheet{width:min(520px,100%);max-height:92vh;overflow:auto;padding:24px;border-radius:14px;background:#fff;color:#2f2f2f;box-shadow:0 20px 50px rgba(0,0,0,.18);font-family:inherit}
+.cm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}
+.cm-head h2{margin:0;font-size:16px;font-weight:600}
+.cm-head p{margin:5px 0 0;color:#959595;font-size:11px}
+.cm-x{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:#777;cursor:pointer}
+.cm-x:hover{background:#f3f3f3}
+.cm-x svg{width:16px;height:16px}
+.cm-form{display:grid;gap:14px}
+.cm-form label{display:grid;gap:6px;color:#444;font-size:11px;font-weight:600}
+.cm-form label em{margin-left:4px;color:#a3a3a3;font-size:10px;font-style:normal;font-weight:400}
+.cm-form input{width:100%;padding:10px 12px;border:1px solid #e0e0e0;border-radius:9px;background:#fff;color:#2f2f2f;font:inherit;font-size:12px;font-weight:400}
+.cm-form input:focus{outline:none;border-color:#d4202c}
+.cm-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cm-pw{display:flex;gap:8px}
+.cm-pw input{flex:1;min-width:0}
+.cm-hint{margin:-6px 0 0;color:#959595;font-size:10px}
+.cm-error{margin:0;min-height:14px;color:#a8161f;font-size:11px}
+.cm-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px;margin-top:4px;padding-top:16px;border-top:1px solid #f0f0f0}
+.cm-sheet>.cm-actions{margin-top:20px}
+.cm-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 13px;border:1px solid #dcdcdc;border-radius:9px;background:#fff;color:#2f2f2f;font:inherit;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
+.cm-btn svg{width:14px;height:14px}
+.cm-btn:hover{border-color:#d4202c;color:#d4202c}
+.cm-btn.primary{background:#d4202c;border-color:#d4202c;color:#fff}
+.cm-btn.primary:hover{background:#a8161f;border-color:#a8161f;color:#fff}
+.cm-creds{display:grid;gap:10px;padding:14px;border-radius:10px;background:#f7f7f7}
+.cm-creds div{display:flex;justify-content:space-between;gap:12px;font-size:12px}
+.cm-creds span{color:#959595}
+.cm-creds b{font-weight:600;word-break:break-all;text-align:right}
+.cm-toast{position:fixed;left:50%;bottom:24px;z-index:10000;padding:10px 18px;border-radius:9px;background:#1c1c1e;color:#fff;font-size:11px;opacity:0;pointer-events:none;transform:translate(-50%,16px);transition:opacity .2s ease,transform .2s ease}
+.cm-toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:600px){.cm-row{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.cm-toast{transition:none}}`;
 
-        <form id="clientForm" novalidate>
-            <label>Client name
-                <input id="cf-name" autocomplete="off">
-            </label>
+    function ensureStyles() {
+        if (document.getElementById('cm-styles')) return;
+        const s = document.createElement('style');
+        s.id = 'cm-styles';
+        s.textContent = CSS;
+        document.head.appendChild(s);
+    }
 
-            <label>Login email
-                <input id="cf-email" type="email" autocomplete="off">
-            </label>
-
-            <div class="cm-row">
-                <label>Contact number <em>Optional</em>
-                    <input id="cf-phone" type="tel" autocomplete="off" placeholder="e.g. +63 912 345 6789">
-                </label>
-                <label>Website <em>Optional</em>
-                    <input id="cf-web" inputmode="url" autocomplete="off" placeholder="e.g. www.example.com">
-                </label>
-            </div>
-
-            <label>Temporary password
-                <span class="cm-pw">
-                    <input id="cf-pw" autocomplete="off" value="${genPw()}">
-                    <button type="button" class="client-btn" data-cm="gen"><i data-lucide="refresh-cw"></i> Generate</button>
-                </span>
-            </label>
-            <p class="cm-hint">They can change the password after signing in.</p>
-            <p class="cm-error" id="cf-err" role="alert"></p>
-
-            <div class="cm-actions">
-                <button type="button" class="client-btn" data-cm="close">Cancel</button>
-                <button type="button" class="client-btn" data-cm="copy"><i data-lucide="copy"></i> Copy login</button>
-                <button type="submit" class="client-btn primary">Add client</button>
-            </div>
-        </form>
-    </div>`;
-    document.body.appendChild(modal);
-    document.addEventListener('keydown', onModalKey);
-    if (window.lucide) lucide.createIcons();
-    document.getElementById('cf-name').focus();
-
-    modal.addEventListener('click', e => {
-        if (e.target === modal) return closeClientModal();
-        const btn = e.target.closest('[data-cm]');
-        if (!btn) return;
-        const action = btn.dataset.cm;
-        if (action === 'close') closeClientModal();
-        else if (action === 'gen') document.getElementById('cf-pw').value = genPw();
-        else if (action === 'copy') copyLogin(document.getElementById('cf-email').value.trim(), document.getElementById('cf-pw').value.trim());
-    });
-
-    document.getElementById('clientForm').addEventListener('submit', e => {
-        e.preventDefault();
-        const data = loadData();
-        const result = validateClient(data);
-        const err = document.getElementById('cf-err');
-
-        if (result.error) {
-            err.textContent = result.error.message;
-            document.getElementById(result.error.field).focus();
-            return;
+    function showToast(message) {
+        let t = document.getElementById('cmToast');
+        if (!t) {
+            t = document.createElement('div');
+            t.id = 'cmToast';
+            t.className = 'cm-toast';
+            t.setAttribute('role', 'status');
+            document.body.appendChild(t);
         }
+        t.textContent = message;
+        t.classList.add('show');
+        clearTimeout(showToast.timer);
+        showToast.timer = setTimeout(() => t.classList.remove('show'), 2600);
+    }
 
-        data.nextId = data.nextId || 1;
-        data.clients = data.clients || [];
-        data.posts = data.posts || [];
-        data.pms = data.pms || [];
-        data.execs = data.execs || [];
-        data.clients.push({
-            id: data.nextId++,
-            name: result.name,
-            email: result.email,
-            password: result.password,
-            pwChanged: false,
-            pmId: null,
-            phone: result.phone,
-            website: result.website
+    /* One pop-up at a time. Returns the sheet element. */
+    function openModal(html) {
+        ensureStyles();
+        closeModal();
+        const modal = document.createElement('div');
+        modal.id = 'cmModal';
+        modal.className = 'cm-backdrop';
+        modal.innerHTML = `<div class="cm-sheet" role="dialog" aria-modal="true">${html}</div>`;
+        document.body.appendChild(modal);
+        document.addEventListener('keydown', onModalKey);
+        modal.addEventListener('click', e => {
+            if (e.target === modal || e.target.closest('[data-cm="close"]')) closeModal();
+        });
+        icons();
+        return modal.firstElementChild;
+    }
+    function closeModal() {
+        const m = document.getElementById('cmModal');
+        if (m) m.remove();
+        document.removeEventListener('keydown', onModalKey);
+    }
+    function onModalKey(e) { if (e.key === 'Escape') closeModal(); }
+
+    const xButton = '<button type="button" class="cm-x" data-cm="close" aria-label="Close"><i data-lucide="x"></i></button>';
+
+    /* ========================================
+       ACCOUNT MENU: name, role, change password, sign out
+    ======================================== */
+    function setupAccountMenu() {
+        const menu = document.getElementById('accountMenu');
+        const pop = document.getElementById('accountPop');
+        if (!menu || !pop) return;
+
+        const initials = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+        menu.querySelector('summary').textContent = initials;
+        menu.querySelector('summary').title = me.name;
+
+        pop.innerHTML = `
+            <div class="account-who"><b>${esc(me.name)}</b><span>${ROLE_LABEL[me.role] || ''}</span></div>
+            <button type="button" data-account="password"><i data-lucide="user"></i> Change password</button>
+            <button type="button" data-account="signout"><i data-lucide="log-out"></i> Sign out</button>`;
+        ensureStyles();
+        icons();
+
+        pop.addEventListener('click', e => {
+            const b = e.target.closest('[data-account]');
+            if (!b) return;
+            menu.open = false;
+            if (b.dataset.account === 'signout') Auth.signOut(LOGIN_URL);
+            else if (b.dataset.account === 'password') openPasswordForm();
+        });
+        document.addEventListener('click', e => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.open = false; });
+    }
+
+    function openPasswordForm() {
+        const sheet = openModal(`
+            <div class="cm-head">
+                <div><h2>Change password</h2><p>Choose a new password for ${esc(me.email || me.name)}.</p></div>
+                ${xButton}
+            </div>
+            <form class="cm-form" id="pwForm" novalidate>
+                <label>New password<input id="pw-new" type="password" autocomplete="new-password"></label>
+                <label>Confirm new password<input id="pw-confirm" type="password" autocomplete="new-password"></label>
+                <p class="cm-error" id="pw-err" role="alert"></p>
+                <div class="cm-actions">
+                    <button type="button" class="cm-btn" data-cm="close">Cancel</button>
+                    <button type="submit" class="cm-btn primary">Save password</button>
+                </div>
+            </form>`);
+        $('#pw-new', sheet).focus();
+
+        $('#pwForm', sheet).addEventListener('submit', e => {
+            e.preventDefault();
+            const a = $('#pw-new', sheet).value, b = $('#pw-confirm', sheet).value, err = $('#pw-err', sheet);
+            if (a.length < 8) { err.textContent = 'Use at least 8 characters.'; $('#pw-new', sheet).focus(); return; }
+            if (a !== b) { err.textContent = 'The passwords don’t match.'; $('#pw-confirm', sheet).focus(); return; }
+            if (!Auth.changePassword(a)) { err.textContent = 'Couldn’t update the password. Please sign in again.'; return; }
+            closeModal();
+            showToast('Password updated.');
+        });
+    }
+
+    /* ========================================
+       CLIENT CARDS
+    ======================================== */
+
+    /* Progress = share of the client's content posts that are approved or published. */
+    function clientStats(client, posts) {
+        const mine = posts.filter(p => p.clientId === client.id && p.type !== 'activity');
+        const done = mine.filter(p => DONE_STATUSES.includes(p.status)).length;
+        const count = status => mine.filter(p => p.status === status).length;
+        return {
+            total: mine.length,
+            done,
+            pct: mine.length ? Math.round(done / mine.length * 100) : 0,
+            pending: count('pending'),
+            revisions: count('revision')
+        };
+    }
+
+    function clientCard(client, posts) {
+        const s = clientStats(client, posts);
+        const name = client.name || '';
+        const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+        const q = '?client=' + encodeURIComponent(client.id);
+        const site = /^https?:\/\//i.test(client.website || '') ? client.website : '';
+        const contact = [client.phone ? esc(client.phone) : '',
+            site ? `<a href="${esc(site)}" target="_blank" rel="noopener">${esc(site.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''))}</a>` : '']
+            .filter(Boolean).join(' · ');
+
+        return `
+        <article class="dashboard-card client-card">
+            <div class="client-head">
+                <div class="client-avatar" aria-hidden="true">${esc(initials)}</div>
+                <div class="client-id">
+                    <h3>${esc(name)}</h3>
+                    <p>${esc(client.email || '')}</p>
+                </div>
+            </div>
+            ${contact ? `<p class="client-contact">${contact}</p>` : ''}
+
+            <div class="client-chips">
+                <span><b>${s.pending}</b> pending</span>
+                <span><b>${s.revisions}</b> revisions</span>
+                <span><b>${s.total}</b> posts</span>
+            </div>
+
+            <div class="client-progress">
+                <div class="progress-track" role="progressbar" aria-label="${esc(name)} progress"
+                     aria-valuemin="0" aria-valuemax="100" aria-valuenow="${s.pct}">
+                    <div class="progress-fill" style="width:${s.pct}%"></div>
+                </div>
+                <div class="progress-caption">
+                    <span>${s.done} of ${s.total} posts approved</span>
+                    <span>${s.pct}%</span>
+                </div>
+            </div>
+
+            <div class="client-actions">
+                <a class="client-btn primary" href="${CALENDAR_URL}${q}">
+                    <i data-lucide="calendar"></i> Open calendar
+                </a>
+                ${BUDGET_URL ? `<a class="client-btn" href="${BUDGET_URL}${q}"><i data-lucide="wallet"></i> Budget &amp; goals</a>` : ''}
+            </div>
+        </article>`;
+    }
+
+    function renderClients() {
+        const grid = document.getElementById('clientGrid');
+        if (!grid) return;
+
+        const data = loadData();
+        let clients = Array.isArray(data.clients) ? data.clients : [];
+        if (me.role === 'client') clients = clients.filter(c => c.id === me.id);   // clients only ever see themselves
+        if (me.role === 'pm') clients = clients.filter(c => c.pmId === me.id);     // project managers only see their own clients
+        const posts = Array.isArray(data.posts) ? data.posts : [];
+        const q = ($('#clientSearch')?.value || '').trim().toLowerCase();
+        const shown = clients.filter(c => (c.name || '').toLowerCase().includes(q));
+
+        grid.innerHTML = shown.length
+            ? shown.map(c => clientCard(c, posts)).join('')
+            : `<p class="client-empty">${clients.length ? 'No clients match your search.' : (me.role === 'pm' ? 'No clients yet. Use “Add client” to create the first one.' : 'No clients yet.')}</p>`;
+        icons();
+    }
+
+    /* ========================================
+       ADD CLIENT (project managers only)
+    ======================================== */
+    const genPw = () => {
+        const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        const bytes = new Uint32Array(10);
+        (window.crypto || window.msCrypto).getRandomValues(bytes);
+        return [...bytes].map(n => chars[n % chars.length]).join('');
+    };
+
+    function copyLogin(email, password) {
+        const text = `Email: ${email}\nPassword: ${password}`;
+        const done = () => showToast('Login details copied.');
+        const fail = () => showToast('Couldn’t copy. Select the details and copy them manually.');
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fail);
+        else fail();
+    }
+
+    /* Returns {error:{field,message}} or the cleaned values */
+    function validateClient(data, sheet) {
+        const val = id => $('#' + id, sheet).value.trim();
+        const name = val('cf-name'), email = val('cf-email'), password = val('cf-pw'), phone = val('cf-phone');
+        let website = val('cf-web');
+        const fail = (field, message) => ({ error: { field, message } });
+
+        if (!name) return fail('cf-name', 'Enter the client name.');
+        if (!/^\S+@\S+\.\S+$/.test(email)) return fail('cf-email', 'Enter a valid login email.');
+        if ((data.clients || []).some(c => (c.name || '').toLowerCase() === name.toLowerCase())) return fail('cf-name', 'A client with that name already exists.');
+
+        const admins = typeof ADMIN_ACCOUNTS !== 'undefined' ? ADMIN_ACCOUNTS : [];
+        const taken = [...(data.clients || []), ...(data.pms || []), ...(data.execs || []), ...admins]
+            .some(u => (u.email || '').toLowerCase() === email.toLowerCase());
+        if (taken) return fail('cf-email', 'That email is already used by another account.');
+
+        if (password.length < 8) return fail('cf-pw', 'The temporary password needs at least 8 characters.');
+        if (phone && !/^[+\d][\d\s().-]{5,}$/.test(phone)) return fail('cf-phone', 'Enter a valid contact number, or leave it blank.');
+
+        if (website) {
+            if (!/^https?:\/\//i.test(website)) website = 'https://' + website;
+            let ok = false;
+            try { ok = /\./.test(new URL(website).hostname); } catch (e) { }
+            if (!ok) return fail('cf-web', 'Enter a valid website address, or leave it blank.');
+        }
+        return { name, email, password, phone, website };
+    }
+
+    function openClientForm() {
+        if (me.role !== 'pm') return;
+
+        const sheet = openModal(`
+            <div class="cm-head">
+                <div><h2>Add client</h2><p>Create their login, then share the details with them.</p></div>
+                ${xButton}
+            </div>
+            <form class="cm-form" id="clientForm" novalidate>
+                <label>Client name<input id="cf-name" autocomplete="off"></label>
+                <label>Login email<input id="cf-email" type="email" autocomplete="off"></label>
+                <div class="cm-row">
+                    <label>Contact number <em>Optional</em>
+                        <input id="cf-phone" type="tel" autocomplete="off" placeholder="e.g. +63 912 345 6789">
+                    </label>
+                    <label>Website <em>Optional</em>
+                        <input id="cf-web" inputmode="url" autocomplete="off" placeholder="e.g. www.example.com">
+                    </label>
+                </div>
+                <label>Temporary password
+                    <span class="cm-pw">
+                        <input id="cf-pw" autocomplete="off" value="${genPw()}">
+                        <button type="button" class="cm-btn" data-gen><i data-lucide="refresh-cw"></i> Generate</button>
+                    </span>
+                </label>
+                <p class="cm-hint">They can change the password after signing in.</p>
+                <p class="cm-error" id="cf-err" role="alert"></p>
+                <div class="cm-actions">
+                    <button type="button" class="cm-btn" data-cm="close">Cancel</button>
+                    <button type="button" class="cm-btn" data-copy><i data-lucide="copy"></i> Copy login</button>
+                    <button type="submit" class="cm-btn primary">Add client</button>
+                </div>
+            </form>`);
+        $('#cf-name', sheet).focus();
+
+        sheet.addEventListener('click', e => {
+            if (e.target.closest('[data-gen]')) $('#cf-pw', sheet).value = genPw();
+            else if (e.target.closest('[data-copy]')) copyLogin($('#cf-email', sheet).value.trim(), $('#cf-pw', sheet).value.trim());
         });
 
-        if (!saveData(data)) { err.textContent = 'Storage is full. The client could not be saved.'; return; }
-        renderClients();
-        showCreated(result);
-    });
-}
+        $('#clientForm', sheet).addEventListener('submit', e => {
+            e.preventDefault();
+            const data = loadData();
+            const result = validateClient(data, sheet);
+            const err = $('#cf-err', sheet);
 
-/* Confirmation view: shows the login details to share */
-function showCreated(c) {
-    const sheet = document.querySelector('#clientModal .cm-sheet');
-    if (!sheet) return;
-    sheet.innerHTML = `
-        <div class="cm-head">
-            <div>
-                <h2>Client added</h2>
-                <p>Share these login details with ${esc(c.name)}. They can change the password after signing in.</p>
+            if (result.error) {
+                err.textContent = result.error.message;
+                $('#' + result.error.field, sheet).focus();
+                return;
+            }
+
+            data.nextId = data.nextId || 1;
+            data.clients = data.clients || [];
+            data.posts = data.posts || [];
+            data.pms = data.pms || [];
+            data.execs = data.execs || [];
+            data.clients.push({
+                id: data.nextId++,
+                name: result.name,
+                email: result.email,
+                password: result.password,
+                pwChanged: false,
+                pmId: me.id,   // a project manager's new clients are always theirs
+                phone: result.phone,
+                website: result.website
+            });
+
+            if (!saveData(data)) { err.textContent = 'Storage is full. The client could not be saved.'; return; }
+            renderClients();
+            showCreated(sheet, result);
+        });
+    }
+
+    /* Confirmation view: shows the login details to share */
+    function showCreated(sheet, c) {
+        sheet.innerHTML = `
+            <div class="cm-head">
+                <div>
+                    <h2>Client added</h2>
+                    <p>Share these login details with ${esc(c.name)}. They can change the password after signing in.</p>
+                </div>
+                ${xButton}
             </div>
-            <button type="button" class="cm-x" data-cm="close" aria-label="Close"><i data-lucide="x"></i></button>
-        </div>
-        <div class="cm-creds">
-            <div><span>Email</span><b>${esc(c.email)}</b></div>
-            <div><span>Password</span><b>${esc(c.password)}</b></div>
-        </div>
-        <div class="cm-actions">
-            <button type="button" class="client-btn" data-cm="copy"><i data-lucide="copy"></i> Copy login</button>
-            <button type="button" class="client-btn primary" data-cm="close">Done</button>
-        </div>`;
-    sheet.querySelector('[data-cm=copy]').addEventListener('click', () => copyLogin(c.email, c.password));
-    if (window.lucide) lucide.createIcons();
-}
+            <div class="cm-creds">
+                <div><span>Email</span><b>${esc(c.email)}</b></div>
+                <div><span>Password</span><b>${esc(c.password)}</b></div>
+            </div>
+            <div class="cm-actions">
+                <button type="button" class="cm-btn" data-copy><i data-lucide="copy"></i> Copy login</button>
+                <button type="button" class="cm-btn primary" data-cm="close">Done</button>
+            </div>`;
+        $('[data-copy]', sheet).addEventListener('click', () => copyLogin(c.email, c.password));
+        icons();
+    }
 
-document.getElementById('addClientBtn')?.addEventListener('click', openClientModal);
+    /* ========================================
+       WIRING (listeners first, so the menu and button work even if a card fails to draw)
+    ======================================== */
+    document.addEventListener('click', e => {
+        if (e.target.closest('#addClientBtn')) { e.preventDefault(); if (me.role === 'pm') openClientForm(); }
+    });
+    document.addEventListener('input', e => {
+        if (e.target.id === 'clientSearch') renderClients();
+    });
+    /* Keep the cards current if another tab changes the data */
+    window.addEventListener('storage', e => { if (e.key === DATA_KEY) renderClients(); });
+
+    /* Only project managers add clients (admins do it from the admin page) */
+    if (me.role !== 'pm') { const b = $('#addClientBtn'); if (b) b.style.display = 'none'; }
+
+    try { setupAccountMenu(); } catch (err) { console.error('Could not set up the account menu:', err); }
+    try { renderClients(); } catch (err) { console.error('Could not draw client cards:', err); }
+})();

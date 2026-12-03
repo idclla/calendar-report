@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnePoint | Admin</title>
+
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body class="ad-body">
+
+<header class="ad-top">
+    <div class="ad-brand">
+        <img src="../img/logo.png" alt="1Point BPO">
+        <span class="ad-badge">Administrator</span>
+    </div>
+
+    <details class="ad-user">
+        <summary aria-label="Account menu"><span id="adInitials" class="ad-avatar"></span></summary>
+        <div class="ad-pop">
+            <div class="ad-who"><b id="adName"></b><span>Administrator</span></div>
+            <button type="button" id="adSignOut">Sign out</button>
+        </div>
+    </details>
+</header>
+
+<main class="ad-main">
+
+    <div class="ad-head">
+        <div>
+            <h1 id="adTitle">Accounts</h1>
+            <p id="adBlurb"></p>
+        </div>
+        <button type="button" id="adAdd" class="ad-btn primary"></button>
+    </div>
+
+    <nav class="ad-tabs" id="adTabs" aria-label="Account types"></nav>
+
+    <section id="adList" class="ad-list" aria-live="polite"></section>
+
+</main>
+
+<script src="../accounts.js"></script>
+<script src="../auth.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

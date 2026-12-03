@@ -1,4 +1,3 @@
-
 (function () {
     // Get the project root from the location of sidebar.js.//
     const script = document.currentScript;
@@ -204,6 +203,36 @@
         container.querySelectorAll(".nav-link").forEach(link => {
             if (link.dataset.page === currentPage) {
                 link.classList.add("active");
+            }
+        });
+
+        // Tailor the menu to whoever is signed in (needs auth.js on the page).
+        const user = typeof Auth !== "undefined" ? Auth.current() : null;
+        const dashboardLink = container.querySelector('[data-page="dashboard"]');
+        const calendarLink = container.querySelector('[data-page="calendar"]');
+
+        if (user && user.role === "client") {
+            // Clients only have their own calendar.
+            dashboardLink.remove();
+        } else if (user) {
+            // PMs and executives open a calendar from a client card on the dashboard,
+            // so the Calendar link only shows while they are looking at one.
+            const clientParam = new URLSearchParams(location.search).get("client");
+
+            if (currentPage === "calendar" && clientParam) {
+                calendarLink.href = calendarUrl + "?client=" + encodeURIComponent(clientParam);
+            } else {
+                calendarLink.remove();
+            }
+        }
+
+        // Logout must end the session, otherwise the login page would send them straight back in.
+        const logoutLink = container.querySelector(".logout");
+
+        logoutLink.addEventListener("click", (event) => {
+            if (typeof Auth !== "undefined") {
+                event.preventDefault();
+                Auth.signOut(loginUrl);
             }
         });
 
