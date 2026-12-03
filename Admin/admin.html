@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -13,36 +14,117 @@
 <header class="ad-top">
     <div class="ad-brand">
         <img src="../img/logo.png" alt="1Point BPO">
-        <span class="ad-badge">Administrator</span>
+        <span class="ad-badge">
+            <span class="ad-badge-dot"></span>
+            Administrator
+        </span>
     </div>
 
     <details class="ad-user">
-        <summary aria-label="Account menu"><span id="adInitials" class="ad-avatar"></span></summary>
+        <summary aria-label="Account menu">
+            <span id="adInitials" class="ad-avatar"></span>
+            <span class="ad-user-label">
+                <b id="adName"></b>
+                <small>Administrator</small>
+            </span>
+            <span class="ad-chevron">⌄</span>
+        </summary>
+
         <div class="ad-pop">
-            <div class="ad-who"><b id="adName"></b><span>Administrator</span></div>
-            <button type="button" id="adSignOut">Sign out</button>
+            <div class="ad-who">
+                <b id="adNameMenu"></b>
+                <span>Administrator account</span>
+            </div>
+            <button type="button" id="adSignOut">
+                <span>↪</span> Sign out
+            </button>
         </div>
     </details>
 </header>
 
 <main class="ad-main">
 
+    <div class="ad-breadcrumb">
+        <span>Workspace</span>
+        <span>/</span>
+        <b>Administration</b>
+    </div>
+
     <div class="ad-head">
         <div>
+            <span class="ad-eyebrow">ACCOUNT MANAGEMENT</span>
             <h1 id="adTitle">Accounts</h1>
             <p id="adBlurb"></p>
         </div>
+
         <button type="button" id="adAdd" class="ad-btn primary"></button>
     </div>
 
-    <nav class="ad-tabs" id="adTabs" aria-label="Account types"></nav>
+    <section class="ad-overview">
+        <div class="ad-overview-top">
+            <div>
+                <span class="ad-section-label">ACCOUNT OVERVIEW</span>
+                <h2>Workspace accounts</h2>
+                <p>Manage the people who have access to OnePoint.</p>
+            </div>
+            <span class="ad-overview-icon">▦</span>
+        </div>
 
-    <section id="adList" class="ad-list" aria-live="polite"></section>
+        <div class="ad-stats">
+            <div class="ad-stat">
+                <span class="ad-stat-icon red">♙</span>
+                <div>
+                    <span>Project Managers</span>
+                    <strong id="adPmCount">0</strong>
+                </div>
+            </div>
+
+            <div class="ad-stat">
+                <span class="ad-stat-icon purple">♔</span>
+                <div>
+                    <span>Executives</span>
+                    <strong id="adExecCount">0</strong>
+                </div>
+            </div>
+
+            <div class="ad-stat">
+                <span class="ad-stat-icon blue">♧</span>
+                <div>
+                    <span>Clients</span>
+                    <strong id="adClientCount">0</strong>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="ad-management">
+
+        <div class="ad-management-head">
+            <div>
+                <span class="ad-section-label">DIRECTORY</span>
+                <h2>Manage accounts</h2>
+                <p>View, create and update account information.</p>
+            </div>
+        </div>
+
+        <nav class="ad-tabs" id="adTabs" aria-label="Account types"></nav>
+
+        <section id="adList" class="ad-list" aria-live="polite"></section>
+
+    </section>
+
+    <footer class="ad-foot">
+        <span class="ad-foot-brand">ONEPOINT</span>
+        <span>Administration Portal</span>
+        <span class="ad-foot-dot">•</span>
+        <span>Account Management</span>
+    </footer>
 
 </main>
 
 <script src="../accounts.js"></script>
 <script src="../auth.js"></script>
 <script src="admin.js"></script>
+
 </body>
 </html>
