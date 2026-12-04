@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -32,16 +33,22 @@
             </div>
 
             <div class="header-actions">
+
+                <!-- LIVE DATE -->
                 <div class="live-date">
                     <i data-lucide="calendar-days"></i>
                     <span id="currentDate"></span>
                 </div>
 
+                <!-- NOTIFICATION BUTTON -->
+                <span id="notifMount"></span>
+
+                <!-- ACCOUNT MENU -->
                 <details class="account" id="accountMenu">
-                    <span id="notifMount"></span>
                     <summary class="avatar" aria-label="Account menu">OP</summary>
                     <div class="account-pop" id="accountPop"></div>
                 </details>
+
             </div>
         </header>
 
@@ -126,7 +133,7 @@
             </div>
         </section>
 
-        <!-- CLIENTS (new) -->
+        <!-- CLIENTS SECTION -->
         <section class="clients-section">
             <div class="section-heading clients-heading">
                 <div>
@@ -135,8 +142,13 @@
                 </div>
 
                 <div class="client-tools">
-                    <input id="clientSearch" class="client-search" type="search"
-                           placeholder="Search clients" aria-label="Search clients">
+                    <input
+                        id="clientSearch"
+                        class="client-search"
+                        type="search"
+                        placeholder="Search clients"
+                        aria-label="Search clients"
+                    >
 
                     <button type="button" id="addClientBtn" class="client-btn primary">
                         <i data-lucide="plus"></i> Add client
@@ -158,7 +170,7 @@
 <!-- SIDEBAR -->
 <script src="../sidebar.js"></script>
 
-<!-- SIGN-IN + ACCOUNT MENU + CLIENT CARDS (load before the inline script so icons get created) -->
+<!-- ACCOUNT, AUTHENTICATION, NOTIFICATIONS AND DASHBOARD -->
 <script src="../accounts.js"></script>
 <script src="../auth.js"></script>
 <script src="../notifications.js"></script>

@@ -1,3 +1,4 @@
+
 /* ========================================
    DASHBOARD PAGE
 ======================================== */
@@ -53,11 +54,18 @@
     margin-top: 5px;
 }
 
+
+/* ========================================
+   HEADER ACTIONS
+======================================== */
+
 .header-actions {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
 }
+
+/* Live date */
 
 .live-date {
     display: flex;
@@ -76,9 +84,54 @@
     height: 15px;
 }
 
+/* Notification mount */
+
+#notifMount {
+    display: flex;
+    align-items: center;
+}
+
+/* Notification button */
+
+#notifMount .nf-btn {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid #e8e8e8;
+    border-radius: 10px;
+    background: #fff;
+    color: #444;
+}
+
+#notifMount .nf-btn:hover,
+#notifMount .nf-btn[aria-expanded="true"] {
+    border-color: #e5b6ba;
+    color: #a8161f;
+}
+
+/* Profile account */
+
+.account {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.account > summary {
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+
+.account > summary::-webkit-details-marker {
+    display: none;
+}
+
 .avatar {
-    width: 37px;
-    height: 37px;
+    width: 38px;
+    height: 38px;
     display: grid;
     place-items: center;
     border-radius: 50%;
@@ -261,48 +314,8 @@
 }
 
 
-
-/* ========================================
-   RESPONSIVE DESIGN
-======================================== */
-
-@media (max-width: 1100px) {
-
-    .stats-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-}
-
-@media (max-width: 600px) {
-
-    .page-header {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .header-actions {
-        width: 100%;
-        justify-content: space-between;
-    }
-
-    .stats-grid {
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .stat-card {
-        padding: 13px;
-    }
-
-    .stat-top {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-}
 /* ========================================
    CLIENT CARDS
-   Built on your existing .dashboard-card and .progress-* styles.
 ======================================== */
 
 .clients-section {
@@ -484,25 +497,9 @@
     font-size: 11px;
 }
 
-@media (max-width: 600px) {
-    .client-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .client-search {
-        width: 100%;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .client-card {
-        transition: none;
-    }
-}
-
 
 /* ========================================
-   ADD CLIENT (button + modal)
+   ADD CLIENT BUTTON + MODAL
 ======================================== */
 
 .client-tools {
@@ -567,8 +564,14 @@
     cursor: pointer;
 }
 
-.cm-x:hover { background: #f3f3f3; }
-.cm-x svg { width: 16px; height: 16px; }
+.cm-x:hover {
+    background: #f3f3f3;
+}
+
+.cm-x svg {
+    width: 16px;
+    height: 16px;
+}
 
 #clientForm {
     display: grid;
@@ -619,8 +622,14 @@
     gap: 8px;
 }
 
-.cm-pw input { flex: 1; min-width: 0; }
-.cm-pw .client-btn { white-space: nowrap; }
+.cm-pw input {
+    flex: 1;
+    min-width: 0;
+}
+
+.cm-pw .client-btn {
+    white-space: nowrap;
+}
 
 .cm-hint {
     margin-top: -6px;
@@ -663,8 +672,15 @@
     font-size: 12px;
 }
 
-.cm-creds span { color: #959595; }
-.cm-creds b { font-weight: 600; word-break: break-all; text-align: right; }
+.cm-creds span {
+    color: #959595;
+}
+
+.cm-creds b {
+    font-weight: 600;
+    word-break: break-all;
+    text-align: right;
+}
 
 .cm-toast {
     position: fixed;
@@ -687,12 +703,78 @@
     transform: translate(-50%, 0);
 }
 
-@media (max-width: 600px) {
-    .cm-row { grid-template-columns: 1fr; }
-    .client-tools { width: 100%; }
-    .client-tools .client-search { flex: 1; }
+
+/* ========================================
+   RESPONSIVE DESIGN
+======================================== */
+
+@media (max-width: 1100px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
+@media (max-width: 600px) {
+
+    .page-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .header-actions {
+        width: 100%;
+        justify-content: flex-end;
+        gap: 10px;
+    }
+
+    .live-date {
+        margin-right: auto;
+        padding: 9px 10px;
+        font-size: 10px;
+    }
+
+    .stats-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .stat-card {
+        padding: 13px;
+    }
+
+    .stat-top {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .client-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .client-search {
+        width: 100%;
+    }
+
+    .client-tools {
+        width: 100%;
+    }
+
+    .client-tools .client-search {
+        flex: 1;
+    }
+
+    .cm-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* ========================================
+   REDUCED MOTION
+======================================== */
+
 @media (prefers-reduced-motion: reduce) {
-    .cm-toast { transition: none; }
+    .client-card,
+    .cm-toast {
+        transition: none;
+    }
 }
