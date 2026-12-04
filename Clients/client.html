@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnePoint | My Content</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Shared styles (sidebar, page layout) used by the dashboard too -->
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="client.css">
+
+    <style>
+        /* The sidebar takes up real space, so the content always sits beside it (collapsed or not) */
+        .page-layout { display: flex; min-height: 100vh; }
+        #sidebar-container { flex: 0 0 auto; }
+        #sidebar-container .sidebar {
+            position: sticky;
+            top: 0;
+            bottom: auto;
+            height: 100vh;
+        }
+
+        /* Fill the space beside the sidebar, same as the PM dashboard */
+        .page-layout > .cl-main {
+            flex: 1;
+            min-width: 0;
+            width: 100%;
+            max-width: none;
+            margin: 0;
+            padding: 28px 40px 40px;
+            box-sizing: border-box;
+        }
+
+        /* Notification bell sits at the top-right of the content area */
+        .cl-topbar {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        .cl-topbar #notifMount { position: relative; display: inline-flex; }
+
+        /* Account menu (avatar + dropdown) */
+        .cl-topbar .cl-account { position: relative; }
+        .cl-topbar .cl-account summary {
+            list-style: none;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: #fff;
+            color: #dc1e2d;
+            border: 1px solid #e5e5e5;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .cl-topbar .cl-account summary::-webkit-details-marker { display: none; }
+        .cl-topbar .cl-account summary:hover { border-color: #dc1e2d; }
+        .cl-topbar .cl-account-pop {
+            position: absolute;
+            right: 0;
+            top: calc(100% + 8px);
+            z-index: 50;
+            min-width: 210px;
+            padding: 6px;
+            background: #fff;
+            border: 1px solid #e5e5e5;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, .12);
+        }
+        .cl-topbar .cl-account-who {
+            display: flex;
+            flex-direction: column;
+            padding: 10px 12px;
+            border-bottom: 1px solid #eee;
+            margin-bottom: 4px;
+        }
+        .cl-topbar .cl-account-who span { font-size: 12px; color: #777; }
+        .cl-topbar .cl-account-pop button {
+            display: block;
+            width: 100%;
+            text-align: left;
+            padding: 9px 12px;
+            border: 0;
+            background: none;
+            border-radius: 8px;
+            font: inherit;
+            font-size: 13px;
+            color: #222;
+            cursor: pointer;
+        }
+        .cl-topbar .cl-account-pop button:hover { background: #f5f5f5; }
+        .cl-topbar #clSignOut { color: #dc1e2d; }
+    </style>
+</head>
+<body class="cl-body">
+
+<div class="page-layout">
+
+    <!-- sidebar.js renders into this -->
+    <div id="sidebar-container"></div>
+
+    <main class="cl-main">
+        <div class="cl-topbar">
+            <span id="notifMount"></span>
+
+            <details class="cl-account" id="clAccount">
+                <summary aria-label="Account menu"><span id="clInitials"></span></summary>
+                <div class="cl-account-pop">
+                    <div class="cl-account-who"><b id="clName"></b><span>Client</span></div>
+                    <button type="button" id="clPassword">Change password</button>
+                    <button type="button" id="clSignOut">Sign out</button>
+                </div>
+            </details>
+        </div>
+
+        <!-- OVERVIEW -->
+        <section id="viewOverview" aria-labelledby="clWelcome">
+            <h1 id="clWelcome">Welcome</h1>
+            <p class="cl-sub">Here’s where your content stands.</p>
+
+            <div class="cl-stats" id="clStats"></div>
+
+            <h2 class="cl-h2">Today</h2>
+            <div id="clToday"></div>
+
+            <h2 class="cl-h2">Needs your review</h2>
+            <div id="clReview"></div>
+        </section>
+
+        <!-- CALENDAR (view only) -->
+        <section id="viewCalendar" hidden aria-label="Content calendar">
+            <div class="cl-cal-head">
+                <div>
+                    <h1>Content calendar</h1>
+                    <p class="cl-sub" id="clThemeLine"></p>
+                </div>
+                <div class="cl-cal-nav">
+                    <button type="button" class="cl-icon" id="clPrev" aria-label="Previous month">‹</button>
+                    <h2 id="clMonth"></h2>
+                    <button type="button" class="cl-icon" id="clNext" aria-label="Next month">›</button>
+                    <button type="button" class="cl-btn" id="clToday-btn">Today</button>
+                </div>
+            </div>
+
+            <div class="cl-legend" aria-label="Colour guide">
+                <span><i class="st-awaiting"></i> Awaiting approval</span>
+                <span><i class="st-revision"></i> Revisions requested</span>
+                <span><i class="st-working"></i> Being worked on</span>
+                <span><i class="st-scheduled"></i> Scheduled</span>
+                <span><i class="st-done"></i> Done</span>
+            </div>
+
+            <div class="cl-cal">
+                <div class="cl-weekdays">
+                    <div>SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
+                </div>
+                <div class="cl-days" id="clDays"></div>
+            </div>
+            <p class="cl-hint">Click a post to see it, approve it, or message your project manager.</p>
+        </section>
+
+    </main>
+</div>
+
+<!-- POST WINDOW (filled in by client.js) -->
+<div class="cl-backdrop" id="postModal" hidden></div>
+<div class="cl-toast" id="clToast" role="status"></div>
+
+<script src="../accounts.js"></script>
+<script src="../auth.js"></script>
+<script src="../notifications.js"></script>
+<script src="../sidebar.js"></script>
+<script src="client.js"></script>
+</body>
+</html>

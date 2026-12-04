@@ -24,19 +24,19 @@
                 <h1>Content calendar</h1>
             </div>
             <div class="cal-header-actions">
-    <span id="notifMount"></span>
-    <button class="btn-primary" id="openModalBtn" type="button">
-        <i data-lucide="plus"></i> Add content
-    </button>
-    <details class="cal-account" id="calAccount">
-        <summary aria-label="Account menu"><span id="calInitials"></span></summary>
-        <div class="cal-account-pop">
-            <div class="cal-account-who"><b id="calName"></b><span id="calRole"></span></div>
-            <button type="button" id="calPassword">Change password</button>
-            <button type="button" id="calSignOut">Sign out</button>
-        </div>
-    </details>
-</div>
+                <span id="notifMount"></span>
+                <button class="btn-primary" id="openModalBtn" type="button">
+                    <i data-lucide="plus"></i> Add content
+                </button>
+                <details class="cal-account" id="calAccount">
+                    <summary aria-label="Account menu"><span id="calInitials"></span></summary>
+                    <div class="cal-account-pop">
+                        <div class="cal-account-who"><b id="calName"></b><span id="calRole"></span></div>
+                        <button type="button" id="calPassword">Change password</button>
+                        <button type="button" id="calSignOut">Sign out</button>
+                    </div>
+                </details>
+            </div>
         </header>
 
         <!-- THEME + TAGLINE -->
@@ -194,18 +194,18 @@
                     <div class="note-list" id="noteList"></div>
 
                     <div class="approve-block">
-    <h3>Happy with the plan?</h3>
-    <p class="fb-intro" id="approveIntro">Record your approval for this month’s calendar.</p>
-    <button type="button" class="btn-primary block" id="approveBtn"><i data-lucide="check"></i> Approve calendar</button>
-    <div class="approved-box hidden" id="approvedBox">
-        <i data-lucide="badge-check"></i>
-        <div>
-            <strong>Calendar approved</strong>
-            <span id="approvedText"></span>
-        </div>
-        <button type="button" class="link-btn" id="revokeBtn">Revoke</button>
-    </div>
-</div>
+                        <h3>Client approval</h3>
+                        <p class="fb-intro" id="approveIntro">Record your approval for this month’s calendar.</p>
+                        <button type="button" class="btn-primary block" id="approveBtn"><i data-lucide="check"></i> Approve calendar</button>
+                        <div class="approved-box hidden" id="approvedBox">
+                            <i data-lucide="badge-check"></i>
+                            <div>
+                                <strong>Calendar approved</strong>
+                                <span id="approvedText"></span>
+                            </div>
+                            <button type="button" class="link-btn" id="revokeBtn">Revoke</button>
+                        </div>
+                    </div>
 
                 </div>
             </div>
@@ -258,16 +258,24 @@
                         </div>
                     </div>
 
-                    <div class="field">
-                        <label>Social media channels <small id="channelCount">0 selected</small></label>
-                        <input type="text" id="channelSearch" placeholder="Find a channel...">
-                        <div class="channel-list" id="channelList"></div>
-
-                        <div class="add-channel">
-                            <input type="text" id="customChannel" placeholder="Another channel name" maxlength="30">
-                            <button type="button" class="btn-outline" id="addChannelBtn">Add channel</button>
+                    <div class="field channels-field">
+                        <div class="label-row">
+                            <label id="channelLabel">Channels</label>
+                            <small id="channelCount">0 selected</small>
                         </div>
-                        <p class="help">Choose from the list or add any other social platform you use.</p>
+                        <div class="channel-chips" id="channelList" role="group" aria-labelledby="channelLabel"></div>
+                    </div>
+
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="fBudget">Post budget <small>optional</small></label>
+                            <div class="money-input">
+                                <span id="fBudgetCur">AUD</span>
+                                <input type="text" id="fBudget" inputmode="decimal" placeholder="0">
+                            </div>
+                            <p class="help">Planned paid spend for this post.</p>
+                        </div>
+                        <div></div>
                     </div>
 
                     <div class="field">
@@ -296,11 +304,29 @@
                     <button type="button" class="btn-outline wide" id="uploadBtn"><i data-lucide="image"></i> <span id="uploadLabel">Upload artwork</span></button>
                     <button type="button" class="link-btn danger hidden" id="removeArtBtn"><i data-lucide="trash-2"></i> Remove artwork</button>
 
-                    <p class="help">PNG, JPG or WebP · up to 2 MB<br>Uploads stay in this browser.</p>
+                    <p class="help">PNG, JPG or WebP · up to 2 MB</p>
+
+                   <div class="video-input-wrap">
+    <input type="url" id="fVideo"
+        placeholder="https://youtube.com/watch?v=...">
+</div>
 
                     <div class="note-box">
                         <i data-lucide="eye"></i>
                         <span>Both a caption and artwork are needed for a post to be ready for review.</span>
+                    </div>
+
+                    <!-- DISCUSSION WITH THE CLIENT (shown when editing an existing post) -->
+                    <div class="thread hidden" id="threadBox">
+                        <div class="thread-head">
+                            <strong>Discussion with the client</strong>
+                            <span class="review-badge" id="reviewBadge"></span>
+                        </div>
+                        <div class="thread-list" id="threadList"></div>
+                        <div class="thread-compose">
+                            <textarea id="threadText" rows="2" placeholder="Write a message to the client..."></textarea>
+                            <button type="button" class="btn-outline" id="threadSend">Send</button>
+                        </div>
                     </div>
                 </div>
             </div>

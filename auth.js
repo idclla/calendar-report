@@ -114,10 +114,10 @@
     }
 
     /* Where each role lands after signing in. base = path from the current page to the project root.
-       Admins manage accounts, clients go straight to their own calendar, PMs and execs use the dashboard. */
+       Admins manage accounts, clients go to their own client page, PMs and execs use the dashboard. */
     function homeFor(role, base = '../') {
         return role === 'admin' ? base + 'Admin/admin.html'
-            : role === 'client' ? base + 'Calendar/calendar.html'
+            : role === 'client' ? base + 'Clients/client.html'
                 : base + 'Dashboard/dashboard.html';
     }
 
@@ -140,7 +140,7 @@
         return [...new Set(keys)].filter(k => k !== self);
     }
 
-    /* n: { to: [keys], clientId, month, title, message, dedupe }
+    /* n: { to: [keys], clientId, month, postId, title, message, dedupe }
        A repeat of the same "dedupe" event that nobody has read yet updates the existing notification
        instead of adding another one, so a flurry of edits doesn't spam anyone. */
     function notify(n) {
@@ -154,11 +154,11 @@
 
         const prior = dk && d.notifications.find(x => x.dedupe === dk && !(x.readBy || []).length && sameSet(x.to || [], to));
         if (prior) {
-            Object.assign(prior, { title: n.title, message: n.message, month: n.month || '', at: now });
+            Object.assign(prior, { title: n.title, message: n.message, month: n.month || '', postId: n.postId || '', at: now });
         } else {
             d.notifications.push({
                 id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-                to, clientId: n.clientId, clientName: c ? c.name : '', month: n.month || '',
+                to, clientId: n.clientId, clientName: c ? c.name : '', month: n.month || '', postId: n.postId || '',
                 title: n.title, message: n.message, dedupe: dk, at: now, readBy: []
             });
         }

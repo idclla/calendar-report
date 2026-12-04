@@ -10,12 +10,13 @@ document.addEventListener('DOMContentLoaded', () => {
         document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif">auth.js is not loaded. Add ../accounts.js and ../auth.js to calendar.html.</p>';
         return;
     }
-    const me = Auth.requireRole(['pm', 'exec', 'client'], LOGIN_URL);
+    // Clients have their own page (Client/client.html). This page is for project managers and executives.
+    const me = Auth.requireRole(['pm', 'exec'], LOGIN_URL);
     if (!me) return;
 
-    // A client always sees their own calendar. PMs and executives choose one with ?client=ID.
+    // PMs and executives choose a client's calendar with ?client=ID.
     const params = new URLSearchParams(window.location.search);
-    const clientId = me.role === 'client' ? me.id : Number(params.get('client'));
+    const clientId = Number(params.get('client'));
     const client = Auth.load().clients.find(c => c.id === clientId);
     // PMs can only open their own clients' calendars.
     if (!client || (me.role === 'pm' && client.pmId !== me.id)) {
@@ -23,8 +24,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
 
-    const canEdit = me.role === 'pm' || me.role === 'exec';   // clients view, give feedback and approve
-    const canApprove = me.role === 'client';
+    const canEdit = me.role === 'pm' || me.role === 'exec';
+    const canApprove = false;   // approving is done by the client, on their own page
     const myKey = `${me.role}:${me.id}`;
 
     // ===== CONSTANTS =====
@@ -34,8 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const DEFAULT_CHANNELS = [
         'Facebook', 'Instagram', 'LinkedIn', 'Threads', 'TikTok', 'YouTube',
-        'X (Twitter)', 'Pinterest', 'Snapchat', 'WhatsApp', 'Messenger',
-        'Telegram', 'Reddit', 'Viber'
+        'X (Twitter)'
     ];
     const CATEGORIES = ['Campaign', 'Promotion', 'Educational', 'Behind the scenes', 'Announcement', 'Engagement'];
     const DEFAULT_GOALS = ['Website visits', 'Enquiries', 'Grow audience', 'More engagement'];
@@ -54,9 +54,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const fCategory = $('fCategory');
     const fGoal = $('fGoal');
     const fCaption = $('fCaption');
+    const fBudget = $('fBudget');
+    const fVideo = $('fVideo');
+    const fBudgetCur = $('fBudgetCur');
     const fArtwork = $('fArtwork');
     const channelList = $('channelList');
-    const channelSearch = $('channelSearch');
     const channelCount = $('channelCount');
 
     const artImg = $('artImg');
@@ -90,7 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
     settings.notes = settings.notes || {};
     settings.approval = settings.approval || {};
     settings.open = settings.open || {};
-    settings.currency = settings.currency || '₱';
+    settings.currency = settings.currency || 'AUD';
 
     function goals() {
         return Array.isArray(settings.goals) && settings.goals.length ? settings.goals : DEFAULT_GOALS;
@@ -132,6 +134,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const hasArt = !!item.artwork;
         return { hasCaption, hasArt, ready: hasCaption && hasArt };
     }
+
+    // Where a post stands in the client's review (the client page uses the same rules)
+    function reviewState(item) {
+        if (!status(item).ready) return 'working';
+        if (item.review === 'approved') return item.date >= toDateStr(new Date()) ? 'scheduled' : 'done';
+        if (item.review === 'revision') return 'revision';
+        return 'awaiting';
+    }
+    const STATE_LABEL = {
+        working: 'Being worked on',
+        awaiting: 'Awaiting client approval',
+        revision: 'Revisions requested',
+        scheduled: 'Scheduled',
+        done: 'Done'
+    };
+
     function formatTime(t) {
         if (!t) return '';
         const [h, m] = t.split(':').map(Number);
@@ -145,35 +163,61 @@ document.addEventListener('DOMContentLoaded', () => {
         return node;
     }
 
+    // ===== POST BUDGET + VIDEO LINK =====
+    // Returns '' for empty, the cleaned link, or null when it isn't a usable http(s) link.
+    function cleanVideoUrl(raw) {
+        let u = String(raw || '').trim();
+        if (!u) return '';
+        if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+        try {
+            const x = new URL(u);
+            return /^https?:$/.test(x.protocol) && x.hostname.includes('.') ? x.href : null;
+        } catch (e) { return null; }
+    }
+    function parseBudget(raw) {
+        const n = parseFloat(String(raw || '').replace(/,/g, ''));
+        return isFinite(n) && n > 0 ? n : 0;
+    }
+    function syncBudgetCurrency() { fBudgetCur.textContent = settings.currency; }
+
+    fVideo.addEventListener('input', () => fVideo.classList.remove('invalid'));
+    fBudget.addEventListener('focus', (e) => e.target.select());
+    fBudget.addEventListener('blur', () => {
+        const n = parseBudget(fBudget.value);
+        fBudget.value = n ? money(n) : '';
+    });
+
     // ===== NOTIFICATIONS =====
     // roles: who should hear about it ('client', 'pm' = this client's PM, 'exec' = all executives).
     // The person who did the thing is never notified about their own action.
-    function tell(roles, title, message, dedupe, month) {
+    function tell(roles, title, message, dedupe, month, postId) {
         Auth.notify({
             to: Auth.audience(clientId, roles, me),
-            clientId, month, title, message, dedupe
+            clientId, month, postId, title, message, dedupe
         });
     }
 
     // Content changes. The client only hears about posts that are ready for review;
     // an executive's changes are also passed on to the client's PM.
-    function announce(kind, item, wasReady) {
+    function announce(kind, item, wasReady, resubmitted) {
         const verb = { added: 'added', updated: 'updated', moved: 'rescheduled', removed: 'removed' }[kind];
         const label = `“${item.title}” (${prettyDate(item.date)})`;
         const month = item.date.slice(0, 7);
         const nowReady = kind !== 'removed' && status(item).ready;
 
-        if (nowReady && !wasReady) {
-            tell(['client'], 'Post ready to review', `${label} is ready for your review.`, `post:${item.id}`, month);
+        if (resubmitted && nowReady) {
+            tell(['client'], 'Updated post ready to review', `${label} was updated and is ready for your review again.`, `post:${item.id}`, month, item.id);
+        } else if (nowReady && !wasReady) {
+            tell(['client'], 'Post ready to review', `${label} is ready for your review.`, `post:${item.id}`, month, item.id);
         } else if (wasReady) {
-            tell(['client'], `Post ${verb}`, `${me.name} ${verb} ${label}.`, `post:${item.id}`, month);
+            tell(['client'], `Post ${verb}`, `${me.name} ${verb} ${label}.`, `post:${item.id}`, month, item.id);
         }
         if (me.role === 'exec') {
-            tell(['pm'], `Content ${verb} by an executive`, `${me.name} ${verb} ${label}.`, `exec:${item.id}`, month);
+            tell(['pm'], `Content ${verb} by an executive`, `${me.name} ${verb} ${label}.`, `exec:${item.id}`, month, item.id);
         }
     }
 
-    // ===== PAGE CHROME: heading, account menu, view-only mode =====
+    // ===== PAGE CHROME: heading, account menu =====
     const eyebrow = document.querySelector('.cal-header .eyebrow');
     if (eyebrow) eyebrow.textContent = `CONTENT PLANNER · ${client.name.toUpperCase()}`;
 
@@ -230,25 +274,6 @@ document.addEventListener('DOMContentLoaded', () => {
             close();
             alert('Password updated.');
         });
-    }
-
-    if (!canEdit) {
-        // Clients can look at everything, but not change the plan.
-        $('openModalBtn').classList.add('hidden');
-        $('uploadBtn').classList.add('hidden');
-        $('saveBtn').classList.add('hidden');
-        $('manageGoalsBtn').classList.add('hidden');
-        document.querySelector('.add-channel').classList.add('hidden');
-        $('cancelBtn').textContent = 'Close';
-        $('campaignTheme').readOnly = true;
-        $('tagline').readOnly = true;
-        $('budgetInput').readOnly = true;
-        $('currencySelect').disabled = true;
-        fTitle.readOnly = true;
-        fCaption.readOnly = true;
-        [fDate, fTime, fCategory, fGoal].forEach(x => { x.disabled = true; });
-        const hint = document.querySelector('.hint');
-        if (hint) hint.innerHTML = '<i data-lucide="eye"></i> Click a post to see its caption and artwork';
     }
 
     // ===== FILTERS =====
@@ -457,7 +482,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!rows.length) {
             const empty = el('div', 'list-empty');
             empty.append(el('strong', '', 'No content this month'));
-            empty.append(canEdit ? 'Use “Add content” to plan your first post.' : 'Nothing has been planned for this month yet.');
+            empty.append('Use “Add content” to plan your first post.');
             listView.appendChild(empty);
             return;
         }
@@ -553,28 +578,55 @@ document.addEventListener('DOMContentLoaded', () => {
         fGoal.value = selected && list.includes(selected) ? selected : list[0];
     }
 
+    let addingChannel = false;   // the inline "add a new channel" box is showing
+
     function renderChannelPicker() {
-        const q = channelSearch.value.trim().toLowerCase();
         channelList.innerHTML = '';
-        const list = allChannels().filter(c => c.toLowerCase().includes(q));
 
-        if (!list.length) {
-            channelList.appendChild(el('div', 'channel-empty', canEdit ? 'No channels match. Add it below.' : 'No channels match.'));
-        }
-
-        list.forEach(name => {
-            const label = el('label');
-            const box = document.createElement('input');
-            box.type = 'checkbox';
-            box.checked = draftChannels.has(name);
-            box.disabled = !canEdit;
-            box.addEventListener('change', () => {
-                if (box.checked) draftChannels.add(name); else draftChannels.delete(name);
+        // one toggle chip per channel
+        allChannels().forEach(name => {
+            const chip = el('button', 'channel-chip' + (draftChannels.has(name) ? ' on' : ''), name);
+            chip.type = 'button';
+            chip.setAttribute('aria-pressed', String(draftChannels.has(name)));
+            chip.addEventListener('click', () => {
+                if (draftChannels.has(name)) draftChannels.delete(name); else draftChannels.add(name);
+                chip.classList.toggle('on', draftChannels.has(name));
+                chip.setAttribute('aria-pressed', String(draftChannels.has(name)));
                 updateChannelCount();
             });
-            label.append(box, name);
-            channelList.appendChild(label);
+            channelList.appendChild(chip);
         });
+
+        // the last item is either the "+ Add a new channel" chip or the inline box
+        if (addingChannel) {
+            const wrap = el('span', 'channel-add-inline');
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = 'Channel name';
+            input.maxLength = 30;
+            input.setAttribute('aria-label', 'New channel name');
+            const add = el('button', 'channel-chip on', 'Add');
+            add.type = 'button';
+            const cancel = el('button', 'channel-chip', 'Cancel');
+            cancel.type = 'button';
+
+            const submit = () => { if (addCustomChannel(input.value)) addingChannel = false; renderChannelPicker(); };
+            add.addEventListener('click', submit);
+            cancel.addEventListener('click', () => { addingChannel = false; renderChannelPicker(); });
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); submit(); }
+                if (e.key === 'Escape') { e.stopPropagation(); addingChannel = false; renderChannelPicker(); }
+            });
+
+            wrap.append(input, add, cancel);
+            channelList.appendChild(wrap);
+            input.focus();
+        } else {
+            const addChip = el('button', 'channel-chip add', '+ Add a new channel');
+            addChip.type = 'button';
+            addChip.addEventListener('click', () => { addingChannel = true; renderChannelPicker(); });
+            channelList.appendChild(addChip);
+        }
         updateChannelCount();
     }
 
@@ -586,18 +638,17 @@ document.addEventListener('DOMContentLoaded', () => {
         draftArtwork = dataUrl;
         artImg.classList.toggle('hidden', !dataUrl);
         artEmpty.classList.toggle('hidden', !!dataUrl);
-        removeArtBtn.classList.toggle('hidden', !dataUrl || !canEdit);
+        removeArtBtn.classList.toggle('hidden', !dataUrl);
         uploadLabel.textContent = dataUrl ? 'Replace artwork' : 'Upload artwork';
         if (dataUrl) artImg.src = dataUrl;
     }
 
     function openModal(dateStr, item) {
-        if (!canEdit && !item) return;
         editingId = item ? item.id : null;
 
-        $('modalEyebrow').textContent = !canEdit ? 'CONTENT DETAILS' : item ? 'EDIT YOUR CONTENT' : 'ADD TO YOUR CALENDAR';
-        $('modalTitle').textContent = !canEdit ? 'View content' : item ? 'Edit content' : 'Create new content';
-        $('deleteBtn').classList.toggle('hidden', !item || !canEdit);
+        $('modalEyebrow').textContent = item ? 'EDIT YOUR CONTENT' : 'ADD TO YOUR CALENDAR';
+        $('modalTitle').textContent = item ? 'Edit content' : 'Create new content';
+        $('deleteBtn').classList.toggle('hidden', !item);
 
         fTitle.value = item ? item.title : '';
         fDate.value = item ? item.date : (dateStr || toDateStr(new Date(viewYear, viewMonth,
@@ -606,16 +657,21 @@ document.addEventListener('DOMContentLoaded', () => {
         fCategory.value = item ? item.category : CATEGORIES[0];
         fillGoalSelect(item ? item.goal : goals()[0]);
         fCaption.value = item ? item.caption : '';
+        fBudget.value = item && item.budget ? money(item.budget) : '';
+        fVideo.value = item ? (item.videoUrl || '') : '';
+        fVideo.classList.remove('invalid');
+        syncBudgetCurrency();
 
         draftChannels = new Set(item ? item.channels : ['Facebook', 'Instagram']);
-        channelSearch.value = '';
-        $('customChannel').value = '';
+        addingChannel = false;
         renderChannelPicker();
 
         fArtwork.value = '';
         setArtwork(item ? item.artwork : null);
 
         fTitle.classList.remove('invalid');
+        $('threadText').value = '';
+        renderThread();
         modal.classList.add('show');
         document.body.style.overflow = 'hidden';
         fTitle.focus();
@@ -636,33 +692,29 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'Escape' && modal.classList.contains('show')) closeModal();
     });
 
-    channelSearch.addEventListener('input', renderChannelPicker);
-
-    $('addChannelBtn').addEventListener('click', addCustomChannel);
-    $('customChannel').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); addCustomChannel(); }
-    });
-
-    function addCustomChannel() {
-        if (!canEdit) return;
-        const input = $('customChannel');
-        const name = input.value.trim();
-        if (!name) return;
+    // Adds a channel to the saved list (so it shows up for every future post) and selects it here.
+    // Returns true if something was added or selected.
+    function addCustomChannel(raw) {
+        const name = String(raw || '').trim();
+        if (!name) return false;
         const existing = allChannels().find(c => c.toLowerCase() === name.toLowerCase());
         const finalName = existing || name;
-        if (!existing) settings.customChannels.push(name);
+        if (!existing) {
+            settings.customChannels.push(name);
+            // Save only the settings right away, so the new channel is there next time
+            // without overwriting posts the client may have changed in the meantime.
+            try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* saved with the post instead */ }
+            fillFilters();   // also offer it in the calendar's channel filter
+        }
         draftChannels.add(finalName);
-        input.value = '';
-        channelSearch.value = '';
-        renderChannelPicker();
+        return true;
     }
 
     // ===== ARTWORK UPLOAD (resized to keep storage small) =====
-    $('uploadBtn').addEventListener('click', () => { if (canEdit) fArtwork.click(); });
+    $('uploadBtn').addEventListener('click', () => fArtwork.click());
     removeArtBtn.addEventListener('click', () => { fArtwork.value = ''; setArtwork(null); });
 
     fArtwork.addEventListener('change', () => {
-        if (!canEdit) return;
         const file = fArtwork.files[0];
         if (!file) return;
 
@@ -717,7 +769,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // ===== SAVE / DELETE =====
     form.addEventListener('submit', (e) => {
         e.preventDefault();
-        if (!canEdit) return;
 
         const title = fTitle.value.trim();
         if (!title) {
@@ -727,6 +778,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (!fDate.value) { fDate.focus(); return; }
 
+        const videoUrl = cleanVideoUrl(fVideo.value);
+        if (videoUrl === null) {
+            fVideo.classList.add('invalid');
+            fVideo.focus();
+            return;
+        }
+
         const data = {
             title,
             date: fDate.value,
@@ -735,23 +793,40 @@ document.addEventListener('DOMContentLoaded', () => {
             goal: fGoal.value,
             channels: [...draftChannels],
             caption: fCaption.value.trim(),
-            artwork: draftArtwork
+            artwork: draftArtwork,
+            budget: parseBudget(fBudget.value),
+            videoUrl
         };
 
         let item;
         let wasReady = false;
+        let resubmitted = false;
         const isNew = !editingId;
+        items = load(STORAGE_KEY, items);   // pick up anything the client did meanwhile
         if (editingId) {
             item = items.find(i => i.id === editingId);
             wasReady = status(item).ready;
+            const sig = x => [x.title, x.caption, x.artwork, x.videoUrl || '', (x.channels || []).join('|')].join('\n');
+            const before = sig(item);
             Object.assign(item, data);
+            // After the client asked for changes (or approved and the post then changed), it goes back to them
+            if (item.review === 'revision' || (item.review === 'approved' && before !== sig(item))) {
+                item.review = 'pending';
+                delete item.approvedAt;
+                (item.comments = item.comments || []).push({
+                    id: 'c' + Date.now().toString(36), kind: 'resubmitted',
+                    text: 'updated this post and sent it back for review',
+                    at: new Date().toISOString(), by: me.name, role: me.role, byKey: myKey
+                });
+                resubmitted = true;
+            }
         } else {
             item = { id: String(Date.now()) + Math.random().toString(36).slice(2, 6), ...data };
             items.push(item);
         }
 
         if (!persist()) return;
-        announce(isNew ? 'added' : 'updated', item, wasReady);
+        announce(isNew ? 'added' : 'updated', item, wasReady, resubmitted);
 
         // jump to the saved month so the new card is visible
         const d = new Date(`${data.date}T00:00:00`);
@@ -765,7 +840,6 @@ document.addEventListener('DOMContentLoaded', () => {
     fTitle.addEventListener('input', () => fTitle.classList.remove('invalid'));
 
     $('deleteBtn').addEventListener('click', () => {
-        if (!canEdit) return;
         const item = items.find(i => i.id === editingId);
         if (!item) return;
         if (!confirm(`Delete "${item.title}"?`)) return;
@@ -775,6 +849,69 @@ document.addEventListener('DOMContentLoaded', () => {
         announce('removed', item, wasReady);
         closeModal();
         renderAll();
+    });
+
+    // ===== DISCUSSION WITH THE CLIENT (inside the post window) =====
+    const threadBox = $('threadBox');
+    const currentItem = () => items.find(i => i.id === editingId);
+
+    function renderThread() {
+        const item = currentItem();
+        threadBox.classList.toggle('hidden', !item);
+        if (!item) return;
+
+        const st = reviewState(item);
+        $('reviewBadge').textContent = STATE_LABEL[st];
+        $('reviewBadge').className = 'review-badge st-' + st;
+
+        const list = $('threadList');
+        list.innerHTML = '';
+        const comments = item.comments || [];
+        if (!comments.length) list.appendChild(el('p', 'thread-empty', 'No messages yet. Start the conversation with the client.'));
+
+        comments.forEach(c => {
+            if (c.kind && !['comment', 'revision'].includes(c.kind)) {
+                list.appendChild(el('div', 'thread-event', `${c.by} ${c.text}`));
+                return;
+            }
+            const when = new Date(c.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+            const msg = el('div', 'thread-msg' + (c.byKey === myKey ? ' mine' : '') + (c.kind === 'revision' ? ' revision' : ''));
+            msg.appendChild(el('span', 'thread-by', `${c.by} · ${ROLE_LABEL[c.role] || ''} · ${when}`));
+            if (c.kind === 'revision') msg.appendChild(el('strong', 'thread-tag', 'Requested changes'));
+            msg.appendChild(el('p', '', c.text));
+            list.appendChild(msg);
+        });
+        list.scrollTop = list.scrollHeight;
+    }
+
+    $('threadSend').addEventListener('click', () => {
+        const box = $('threadText');
+        const text = box.value.trim();
+        if (!text) { box.focus(); return; }
+
+        items = load(STORAGE_KEY, items);   // pick up anything the client did meanwhile
+        const item = currentItem();
+        if (!item) return;
+        (item.comments = item.comments || []).push({
+            id: 'c' + Date.now().toString(36), kind: 'comment', text,
+            at: new Date().toISOString(), by: me.name, role: me.role, byKey: myKey
+        });
+        if (!persist()) return;
+
+        const snip = text.length > 90 ? text.slice(0, 90) + '…' : text;
+        tell(me.role === 'exec' ? ['client', 'pm'] : ['client'], 'New message',
+            `${me.name} on “${item.title}”: “${snip}”`, null, item.date.slice(0, 7), item.id);
+
+        box.value = '';
+        renderThread();
+    });
+
+    // Stay current when the client approves, asks for changes or writes in another tab
+    window.addEventListener('storage', (e) => {
+        if (e.key !== STORAGE_KEY) return;
+        items = load(STORAGE_KEY, []);
+        renderAll();
+        if (modal.classList.contains('show')) renderThread();
     });
 
     // ===== MONTHLY OVERVIEW / FEEDBACK PANELS =====
@@ -855,7 +992,7 @@ document.addEventListener('DOMContentLoaded', () => {
         box.innerHTML = '';
         if (!entries.length) {
             box.className = 'channel-totals empty';
-            box.textContent = canEdit ? 'Channel totals will appear when you add content.' : 'Channel totals will appear once content is planned.';
+            box.textContent = 'Channel totals will appear when you add content.';
         } else {
             box.className = 'channel-totals';
             entries.forEach(([name, count]) => {
@@ -867,6 +1004,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // budget
         $('currencySelect').value = settings.currency;
+
+        // how much of the month's media budget the individual posts add up to
+        const allocated = month.reduce((sum, i) => sum + (Number(i.budget) || 0), 0);
+        const planned = settings.budget[monthKey()] || 0;
+        const budgetNote = document.querySelector('.budget-text span');
+        if (budgetNote) {
+            budgetNote.textContent = allocated
+                ? `Allocated to posts: ${settings.currency}${money(allocated)}` +
+                  (planned ? ` of ${settings.currency}${money(planned)}${allocated > planned ? ' (over budget)' : ''}` : '')
+                : 'Planned paid media spend this month';
+        }
+
         if (document.activeElement !== $('budgetInput')) {
             $('budgetInput').value = money(settings.budget[monthKey()]);
         }
@@ -875,7 +1024,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const list = $('goalList');
         list.innerHTML = '';
         $('manageGoalsLabel').textContent = draftGoals ? 'Done' : 'Manage goals';
-        $('addGoalBtn').classList.toggle('hidden', !canEdit || !draftGoals || draftGoals.length >= 8);
+        $('addGoalBtn').classList.toggle('hidden', !draftGoals || draftGoals.length >= 8);
 
         if (draftGoals) {
             draftGoals.forEach((g, idx) => {
@@ -913,18 +1062,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     $('currencySelect').addEventListener('change', (e) => {
-        if (!canEdit) return;
         settings.currency = e.target.value;
         persist();
+        syncBudgetCurrency();
+        renderOverview();
     });
 
     $('budgetInput').addEventListener('focus', (e) => e.target.select());
     $('budgetInput').addEventListener('change', (e) => {
-        if (!canEdit) return;
         const value = parseFloat(String(e.target.value).replace(/,/g, ''));
         settings.budget[monthKey()] = isFinite(value) && value > 0 ? value : 0;
         e.target.value = money(settings.budget[monthKey()]);
         persist();
+        renderOverview();
     });
     $('budgetInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 
@@ -949,14 +1099,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     $('manageGoalsBtn').addEventListener('click', () => {
-        if (!canEdit) return;
         if (draftGoals) finishGoals();
         else draftGoals = goals().map(name => ({ orig: name, name }));
         renderAll();
     });
 
     $('addGoalBtn').addEventListener('click', () => {
-        if (!canEdit || !draftGoals || draftGoals.length >= 8) return;
+        if (!draftGoals || draftGoals.length >= 8) return;
         draftGoals.push({ orig: null, name: '' });
         renderOverview();
         refreshIcons();
@@ -965,6 +1114,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // ===== FEEDBACK & APPROVAL =====
+    // Notes are for the team. The client approves individual posts on their own page,
+    // so a month-level approval is only shown here if one was recorded earlier.
     function renderFeedback() {
         const notes = settings.notes[monthKey()] || [];
         const list = $('noteList');
@@ -981,7 +1132,7 @@ document.addEventListener('DOMContentLoaded', () => {
             row.appendChild(body);
 
             // People can delete their own notes. Older notes with no author can be removed by the team.
-            if (note.byKey === myKey || (!note.byKey && canEdit)) {
+            if (note.byKey === myKey || !note.byKey) {
                 const del = el('button', 'goal-remove');
                 del.type = 'button';
                 del.setAttribute('aria-label', 'Delete note');
@@ -997,11 +1148,8 @@ document.addEventListener('DOMContentLoaded', () => {
             list.appendChild(row);
         });
 
-        // Only the client approves the month; everyone can see the result.
         const approval = settings.approval[monthKey()];
-        $('approveIntro').textContent = canApprove
-            ? 'Record your approval for this month’s calendar.'
-            : 'Only the client can approve this month’s calendar.';
+        $('approveIntro').textContent = 'Clients approve each post on their own page.';
         $('approveIntro').classList.toggle('hidden', !!approval);
         $('approveBtn').classList.toggle('hidden', !canApprove || !!approval);
         $('approvedBox').classList.toggle('hidden', !approval);
@@ -1024,31 +1172,12 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         if (!persist()) return;
 
-        // A client's feedback goes to their PM and the executives; the team's notes go to the client.
-        const roles = me.role === 'client' ? ['pm', 'exec'] : me.role === 'pm' ? ['client'] : ['client', 'pm'];
+        // The PM's notes go to the client; an executive's go to the client and the PM.
+        const roles = me.role === 'pm' ? ['client'] : ['client', 'pm'];
         const snippet = text.length > 90 ? text.slice(0, 90) + '…' : text;
         tell(roles, 'New feedback', `${me.name} on ${monthLabel()}: “${snippet}”`, null, key);
 
         box.value = '';
-        renderFeedback();
-        refreshIcons();
-    });
-
-    $('approveBtn').addEventListener('click', () => {
-        if (!canApprove) return;
-        settings.approval[monthKey()] = { name: me.name, email: me.email || '', at: new Date().toISOString() };
-        if (!persist()) return;
-        tell(['pm', 'exec'], 'Calendar approved', `${me.name} approved the ${monthLabel()} calendar.`, null, monthKey());
-        renderFeedback();
-        refreshIcons();
-    });
-
-    $('revokeBtn').addEventListener('click', () => {
-        if (!canApprove) return;
-        if (!confirm('Remove the approval for this month?')) return;
-        delete settings.approval[monthKey()];
-        persist();
-        tell(['pm', 'exec'], 'Approval removed', `${me.name} removed their approval of the ${monthLabel()} calendar.`, null, monthKey());
         renderFeedback();
         refreshIcons();
     });
@@ -1132,12 +1261,15 @@ document.addEventListener('DOMContentLoaded', () => {
         printRoot.appendChild(stats);
 
         const approval = settings.approval[key];
+        const approvedPosts = month.filter(i => i.review === 'approved').length;
+        const allocated = month.reduce((sum, i) => sum + (Number(i.budget) || 0), 0);
         const facts = el('p', 'pr-facts');
         facts.textContent =
-            `Media budget: ${settings.currency}${money(settings.budget[key])}  ·  ` +
+            `Media budget: ${settings.currency}${money(settings.budget[key])}` +
+            (allocated ? ` (${settings.currency}${money(allocated)} allocated to posts)` : '') + '  ·  ' +
             (approval
                 ? `Approved by ${approval.name} on ${new Date(approval.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
-                : 'Not yet approved by the client');
+                : `${approvedPosts} of ${month.length} post${month.length === 1 ? '' : 's'} approved by the client`);
         printRoot.appendChild(facts);
 
         // --- summary ---
@@ -1218,7 +1350,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     formatTime(it.time),
                     (it.channels || []).join(', ') || 'No channels',
                     it.category,
-                    it.goal ? `Goal: ${it.goal}` : ''
+                    it.goal ? `Goal: ${it.goal}` : '',
+                    it.budget ? `Budget: ${settings.currency}${money(it.budget)}` : '',
+                    it.videoUrl ? `Video: ${it.videoUrl}` : ''
                 ].filter(Boolean).join(' · ');
 
                 body.append(
@@ -1258,4 +1392,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ===== INIT =====
     renderAll();
+
+    // Opened from a notification: jump to that post's month and open it
+    const postParam = params.get('post');
+    const target = postParam && items.find(i => i.id === postParam);
+    if (target) {
+        const d = new Date(`${target.date}T00:00:00`);
+        viewYear = d.getFullYear();
+        viewMonth = d.getMonth();
+        renderAll();
+        openModal(null, target);
+    }
 });
