@@ -32,6 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Each client has their own saved calendar.
     const STORAGE_KEY = 'onepoint-content-items:' + clientId;
     const SETTINGS_KEY = 'onepoint-content-settings:' + clientId;
+        const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId;   // one approval per month
 
     const DEFAULT_CHANNELS = [
         'Facebook', 'Instagram', 'LinkedIn', 'Threads', 'TikTok', 'YouTube',
@@ -131,21 +132,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function status(item) {
         const hasCaption = !!(item.caption && item.caption.trim());
-        const hasArt = !!item.artwork;
+        // The visual can be artwork OR a video link: a post is ready with a caption plus either one
+        const hasArt = !!(item.artwork || item.videoUrl);
         return { hasCaption, hasArt, ready: hasCaption && hasArt };
     }
 
-    // Where a post stands in the client's review (the client page uses the same rules)
+    // Where a post stands in the client's review (the client and post pages use the same rules)
+        // Posts aren't approved one by one: the client approves the month after you send it
+    function loadApprovals() { return load(APPROVAL_KEY, {}); }
     function reviewState(item) {
         if (!status(item).ready) return 'working';
-        if (item.review === 'approved') return item.date >= toDateStr(new Date()) ? 'scheduled' : 'done';
-        if (item.review === 'revision') return 'revision';
-        return 'awaiting';
+        const a = loadApprovals()[item.date.slice(0, 7)];
+        if (a && a.status === 'approved') return item.date >= toDateStr(new Date()) ? 'scheduled' : 'done';
+        if (a && a.status === 'submitted') return 'awaiting';
+        return 'working';
     }
     const STATE_LABEL = {
         working: 'Being worked on',
-        awaiting: 'Awaiting client approval',
-        revision: 'Revisions requested',
+        awaiting: 'Awaiting calendar approval',
         scheduled: 'Scheduled',
         done: 'Done'
     };
@@ -197,24 +201,13 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Content changes. The client only hears about posts that are ready for review;
-    // an executive's changes are also passed on to the client's PM.
-    function announce(kind, item, wasReady, resubmitted) {
+        // Content changes don't notify the client. The whole month is sent with the review bar.
+    // An executive's changes are still passed on to the client's PM.
+    function announce(kind, item) {
+        if (me.role !== 'exec') return;
         const verb = { added: 'added', updated: 'updated', moved: 'rescheduled', removed: 'removed' }[kind];
         const label = `“${item.title}” (${prettyDate(item.date)})`;
-        const month = item.date.slice(0, 7);
-        const nowReady = kind !== 'removed' && status(item).ready;
-
-        if (resubmitted && nowReady) {
-            tell(['client'], 'Updated post ready to review', `${label} was updated and is ready for your review again.`, `post:${item.id}`, month, item.id);
-        } else if (nowReady && !wasReady) {
-            tell(['client'], 'Post ready to review', `${label} is ready for your review.`, `post:${item.id}`, month, item.id);
-        } else if (wasReady) {
-            tell(['client'], `Post ${verb}`, `${me.name} ${verb} ${label}.`, `post:${item.id}`, month, item.id);
-        }
-        if (me.role === 'exec') {
-            tell(['pm'], `Content ${verb} by an executive`, `${me.name} ${verb} ${label}.`, `exec:${item.id}`, month, item.id);
-        }
+        tell(['pm'], `Content ${verb} by an executive`, `${me.name} ${verb} ${label}.`, `exec:${item.id}`, item.date.slice(0, 7), item.id);
     }
 
     // ===== PAGE CHROME: heading, account menu =====
@@ -317,7 +310,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // compact = true shows a slim, title-only row (used when a day has 2+ posts)
     function buildCard(item, compact = false) {
         const s = status(item);
-        const card = el('div', 'content-card' + (s.ready ? ' is-ready' : '') + (compact ? ' compact' : ''));
+const card = el('div', 'content-card' + (compact ? ' compact' : ''));
         card.setAttribute('role', 'button');
         card.tabIndex = 0;
         card.draggable = canEdit;
@@ -524,6 +517,9 @@ document.addEventListener('DOMContentLoaded', () => {
         fillFilters();
         renderOverview();
         renderFeedback();
+                if (window.ReviewBar) {
+            ReviewBar.render($('reviewBar'), { clientId, month: monthKey(), items, me, onChange: renderAll });
+        }
         refreshIcons();
     }
 
@@ -670,8 +666,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setArtwork(item ? item.artwork : null);
 
         fTitle.classList.remove('invalid');
-        $('threadText').value = '';
-        renderThread();
+        renderDiscussLink();
         modal.classList.add('show');
         document.body.style.overflow = 'hidden';
         fTitle.focus();
@@ -798,35 +793,20 @@ document.addEventListener('DOMContentLoaded', () => {
             videoUrl
         };
 
-        let item;
-        let wasReady = false;
-        let resubmitted = false;
+               let item;
         const isNew = !editingId;
         items = load(STORAGE_KEY, items);   // pick up anything the client did meanwhile
+
         if (editingId) {
             item = items.find(i => i.id === editingId);
-            wasReady = status(item).ready;
-            const sig = x => [x.title, x.caption, x.artwork, x.videoUrl || '', (x.channels || []).join('|')].join('\n');
-            const before = sig(item);
             Object.assign(item, data);
-            // After the client asked for changes (or approved and the post then changed), it goes back to them
-            if (item.review === 'revision' || (item.review === 'approved' && before !== sig(item))) {
-                item.review = 'pending';
-                delete item.approvedAt;
-                (item.comments = item.comments || []).push({
-                    id: 'c' + Date.now().toString(36), kind: 'resubmitted',
-                    text: 'updated this post and sent it back for review',
-                    at: new Date().toISOString(), by: me.name, role: me.role, byKey: myKey
-                });
-                resubmitted = true;
-            }
         } else {
             item = { id: String(Date.now()) + Math.random().toString(36).slice(2, 6), ...data };
             items.push(item);
         }
 
         if (!persist()) return;
-        announce(isNew ? 'added' : 'updated', item, wasReady, resubmitted);
+        announce(isNew ? 'added' : 'updated', item);
 
         // jump to the saved month so the new card is visible
         const d = new Date(`${data.date}T00:00:00`);
@@ -851,67 +831,28 @@ document.addEventListener('DOMContentLoaded', () => {
         renderAll();
     });
 
-    // ===== DISCUSSION WITH THE CLIENT (inside the post window) =====
-    const threadBox = $('threadBox');
+    // ===== LINK TO THE DISCUSSION PAGE (shown when editing an existing post) =====
+    const discussLink = $('discussLink');
     const currentItem = () => items.find(i => i.id === editingId);
 
-    function renderThread() {
+    function renderDiscussLink() {
         const item = currentItem();
-        threadBox.classList.toggle('hidden', !item);
+        discussLink.classList.toggle('hidden', !item);
         if (!item) return;
 
         const st = reviewState(item);
+        const n = (item.comments || []).length;
         $('reviewBadge').textContent = STATE_LABEL[st];
         $('reviewBadge').className = 'review-badge st-' + st;
-
-        const list = $('threadList');
-        list.innerHTML = '';
-        const comments = item.comments || [];
-        if (!comments.length) list.appendChild(el('p', 'thread-empty', 'No messages yet. Start the conversation with the client.'));
-
-        comments.forEach(c => {
-            if (c.kind && !['comment', 'revision'].includes(c.kind)) {
-                list.appendChild(el('div', 'thread-event', `${c.by} ${c.text}`));
-                return;
-            }
-            const when = new Date(c.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-            const msg = el('div', 'thread-msg' + (c.byKey === myKey ? ' mine' : '') + (c.kind === 'revision' ? ' revision' : ''));
-            msg.appendChild(el('span', 'thread-by', `${c.by} · ${ROLE_LABEL[c.role] || ''} · ${when}`));
-            if (c.kind === 'revision') msg.appendChild(el('strong', 'thread-tag', 'Requested changes'));
-            msg.appendChild(el('p', '', c.text));
-            list.appendChild(msg);
-        });
-        list.scrollTop = list.scrollHeight;
+        $('discussMeta').textContent = (n ? `${n} message${n === 1 ? '' : 's'}` : 'No messages yet') + ' · Open the discussion';
+        discussLink.href = `../Post/post.html?client=${clientId}&post=${encodeURIComponent(item.id)}`;
     }
 
-    $('threadSend').addEventListener('click', () => {
-        const box = $('threadText');
-        const text = box.value.trim();
-        if (!text) { box.focus(); return; }
-
-        items = load(STORAGE_KEY, items);   // pick up anything the client did meanwhile
-        const item = currentItem();
-        if (!item) return;
-        (item.comments = item.comments || []).push({
-            id: 'c' + Date.now().toString(36), kind: 'comment', text,
-            at: new Date().toISOString(), by: me.name, role: me.role, byKey: myKey
-        });
-        if (!persist()) return;
-
-        const snip = text.length > 90 ? text.slice(0, 90) + '…' : text;
-        tell(me.role === 'exec' ? ['client', 'pm'] : ['client'], 'New message',
-            `${me.name} on “${item.title}”: “${snip}”`, null, item.date.slice(0, 7), item.id);
-
-        box.value = '';
-        renderThread();
-    });
-
-    // Stay current when the client approves, asks for changes or writes in another tab
     window.addEventListener('storage', (e) => {
-        if (e.key !== STORAGE_KEY) return;
+        if (e.key !== STORAGE_KEY && e.key !== APPROVAL_KEY) return;
         items = load(STORAGE_KEY, []);
         renderAll();
-        if (modal.classList.contains('show')) renderThread();
+        if (modal.classList.contains('show')) renderDiscussLink();
     });
 
     // ===== MONTHLY OVERVIEW / FEEDBACK PANELS =====
@@ -1149,7 +1090,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         const approval = settings.approval[monthKey()];
-        $('approveIntro').textContent = 'Clients approve each post on their own page.';
+$('approveIntro').textContent = 'The client approves the whole month from their own page, after you send it for review.';
         $('approveIntro').classList.toggle('hidden', !!approval);
         $('approveBtn').classList.toggle('hidden', !canApprove || !!approval);
         $('approvedBox').classList.toggle('hidden', !approval);
@@ -1212,8 +1153,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function readinessLabel(s) {
         if (s.ready) return 'Ready to review';
-        if (!s.hasCaption && !s.hasArt) return 'Needs caption & artwork';
-        return s.hasCaption ? 'Needs artwork' : 'Needs caption';
+        if (!s.hasCaption && !s.hasArt) return 'Needs caption & artwork or video';
+        return s.hasCaption ? 'Needs artwork or video' : 'Needs caption';
     }
 
     function buildReport() {
@@ -1252,7 +1193,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ['Days with posts', dayKeys.length],
             ['Ready to review', ready],
             ['Captions needed', noCaption],
-            ['Artworks needed', noArtwork]
+            ['Artwork or video needed', noArtwork]
         ].forEach(([label, value]) => {
             const s = el('div', 'pr-stat');
             s.append(el('strong', '', value), el('span', '', label));
@@ -1260,10 +1201,18 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         printRoot.appendChild(stats);
 
-        const approval = settings.approval[key];
-        const approvedPosts = month.filter(i => i.review === 'approved').length;
+               const mApproval = loadApprovals()[key];
         const allocated = month.reduce((sum, i) => sum + (Number(i.budget) || 0), 0);
         const facts = el('p', 'pr-facts');
+        facts.textContent =
+            `Media budget: ${settings.currency}${money(settings.budget[key])}` +
+            (allocated ? ` (${settings.currency}${money(allocated)} allocated to posts)` : '') + '  ·  ' +
+            (mApproval && mApproval.status === 'approved'
+                ? `Calendar approved by the client on ${new Date(mApproval.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
+                : mApproval && mApproval.status === 'submitted'
+                    ? 'Calendar sent to the client for approval'
+                    : 'Calendar not yet sent to the client');
+        printRoot.appendChild(facts);
         facts.textContent =
             `Media budget: ${settings.currency}${money(settings.budget[key])}` +
             (allocated ? ` (${settings.currency}${money(allocated)} allocated to posts)` : '') + '  ·  ' +
@@ -1282,7 +1231,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const topChannel = tally(month, i => i.channels || [])[0];
             const parts = [
                 `${month.length} post${month.length === 1 ? ' is' : 's are'} planned across ${dayKeys.length} day${dayKeys.length === 1 ? '' : 's'} in ${monthLabel()}.`,
-                `${ready} ${ready === 1 ? 'is' : 'are'} ready for review; ${noCaption} still ${noCaption === 1 ? 'needs a caption' : 'need captions'} and ${noArtwork} ${noArtwork === 1 ? 'needs artwork' : 'need artwork'}.`,
+                `${ready} ${ready === 1 ? 'is' : 'are'} ready for review; ${noCaption} still ${noCaption === 1 ? 'needs a caption' : 'need captions'} and ${noArtwork} ${noArtwork === 1 ? 'needs artwork or a video' : 'need artwork or a video'}.`,
                 `The busiest day is ${prettyDate(busiest)} with ${byDay[busiest].length} post${byDay[busiest].length === 1 ? '' : 's'}.`
             ];
             if (topChannel) parts.push(`The most used channel is ${topChannel[0]} (${topChannel[1]} post${topChannel[1] === 1 ? '' : 's'}).`);
@@ -1298,8 +1247,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const readiness = [
             ['Ready to review', ready],
             ['Needs caption only', month.filter(i => !status(i).hasCaption && status(i).hasArt).length],
-            ['Needs artwork only', month.filter(i => status(i).hasCaption && !status(i).hasArt).length],
-            ['Needs caption & artwork', month.filter(i => !status(i).hasCaption && !status(i).hasArt).length]
+            ['Needs artwork or video only', month.filter(i => status(i).hasCaption && !status(i).hasArt).length],
+            ['Needs caption & artwork or video', month.filter(i => !status(i).hasCaption && !status(i).hasArt).length]
         ];
 
         const grid = el('div', 'pr-grid');
@@ -1393,7 +1342,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ===== INIT =====
     renderAll();
 
-    // Opened from a notification: jump to that post's month and open it
+    // Opened from the post page's "Edit content" button: jump to that post's month and open it
     const postParam = params.get('post');
     const target = postParam && items.find(i => i.id === postParam);
     if (target) {

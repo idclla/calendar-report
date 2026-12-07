@@ -1,5 +1,6 @@
-/* Client portal: overview, a view-only calendar, and a discussion with the project manager on each post.
-   Clients can look at posts, approve them, ask for changes and send messages. They can't edit content.
+/* Client portal: overview dashboard, a view-only calendar with one approval per month,
+   and a discussion with the project manager on each post.
+   Clients can look at posts, approve the month, ask for changes and send messages. They can't edit content.
    Reads the same saved calendar the project manager works in (one per client).
    Navigation, account actions and logout live in sidebar.js. */
 document.addEventListener('DOMContentLoaded', () => {
@@ -21,27 +22,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const myKey = 'client:' + me.id;
     const STORAGE_KEY = 'onepoint-content-items:' + clientId;      // the calendar (shared with the project manager)
     const SETTINGS_KEY = 'onepoint-content-settings:' + clientId;  // monthly theme and tagline
+    const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId; // one approval per month: { "2026-12": { status, note, at, by } }
 
     // ===== STATUS =====
-    // A post moves through: being worked on -> awaiting approval -> (revisions requested) -> scheduled -> done
-    const STATE_LABEL = {
-        awaiting: 'Awaiting approval',
-        revision: 'Revisions requested',
-        working: 'Being worked on',
-        scheduled: 'Scheduled',
-        done: 'Done'
-    };
-    const STATE_ORDER = ['awaiting', 'revision', 'working', 'scheduled', 'done'];
+    // Posts are not approved one by one. The client approves the whole month from the calendar page.
     const ROLE_NAME = { pm: 'Project manager', exec: 'Executive', client: 'Client' };
 
     function isReady(item) {
-        return !!(item.caption && item.caption.trim()) && !!item.artwork;
-    }
-    function reviewState(item) {
-        if (!isReady(item)) return 'working';
-        if (item.review === 'approved') return item.date >= toDateStr(new Date()) ? 'scheduled' : 'done';
-        if (item.review === 'revision') return 'revision';
-        return 'awaiting';
+        return !!(item.caption && item.caption.trim()) && !!(item.artwork || item.videoUrl);
     }
 
     // ===== STORAGE =====
@@ -52,6 +40,16 @@ document.addEventListener('DOMContentLoaded', () => {
     function loadSettings() {
         try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; }
         catch (e) { return {}; }
+    }
+    function loadApprovals() {
+        try { return JSON.parse(localStorage.getItem(APPROVAL_KEY)) || {}; }
+        catch (e) { return {}; }
+    }
+    function saveApproval(mk, data) {
+        const all = loadApprovals();
+        all[mk] = Object.assign({}, all[mk], data);
+        try { localStorage.setItem(APPROVAL_KEY, JSON.stringify(all)); return true; }
+        catch (e) { toast('Could not save. Browser storage is full.'); return false; }
     }
     // Always re-read the calendar just before changing one post, so nothing the project manager saved is overwritten.
     function mutate(id, fn) {
@@ -80,6 +78,26 @@ document.addEventListener('DOMContentLoaded', () => {
     function labelOf(item) { return `“${item.title || 'Untitled content'}” (${prettyDate(item.date)})`; }
     function snippet(text) { return text.length > 90 ? text.slice(0, 90) + '…' : text; }
 
+    // empty | working | awaiting | approved
+    // 'awaiting' only after the project manager has sent the month for review.
+    function monthStatus(mk) {
+        const posts = loadItems().filter(i => (i.date || '').startsWith(mk));
+        if (!posts.length) return 'empty';
+        if (!posts.every(isReady)) return 'working';
+        const a = loadApprovals()[mk];
+        if (a && a.status === 'approved') return 'approved';
+        if (a && a.status === 'submitted') return 'awaiting';
+        return 'working';   // not sent by the project manager yet
+    }
+    // A post's calendar colour follows its month
+    function reviewState(item) {
+        if (!isReady(item)) return 'working';
+        const s = monthStatus(item.date.slice(0, 7));
+        if (s === 'approved') return item.date >= toDateStr(new Date()) ? 'scheduled' : 'done';
+        if (s === 'awaiting') return 'awaiting';
+        return 'working';
+    }
+
     let toastTimer;
     function toast(message) {
         const t = $('clToast');
@@ -89,12 +107,18 @@ document.addEventListener('DOMContentLoaded', () => {
         toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
     }
 
-    // Tell the project manager and executives about something this client did on a post.
+    // Tell the project manager and executives about something this client did.
     function tell(title, message, dedupe, item) {
         Auth.notify({
             to: Auth.audience(clientId, ['pm', 'exec'], me),
             clientId, month: item.date.slice(0, 7), postId: item.id,
             title, message, dedupe
+        });
+    }
+    function tellMonth(title, message, dedupe, mk) {
+        Auth.notify({
+            to: Auth.audience(clientId, ['pm', 'exec'], me),
+            clientId, month: mk, title, message, dedupe
         });
     }
 
@@ -112,12 +136,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let viewYear = now.getFullYear();
     let viewMonth = now.getMonth();
     let tab = 'overview';
-    let openId = null;          // the post window that is open
-    let reviseOpen = false;     // "request changes" box showing
+    let openId = null;             // the post window that is open
 
     // ===== PAGE CHROME =====
     // The sidebar owns the nav and logout. The top-right bar holds notifications (#notifMount) and the account menu.
-    $('clWelcome').textContent = `Welcome, ${me.name}`;
     $('clInitials').textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
     $('clName').textContent = me.name;
     $('clSignOut').addEventListener('click', () => Auth.signOut(LOGIN_URL));
@@ -150,44 +172,173 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // ===== OVERVIEW =====
-    function postRow(item) {
-        const state = reviewState(item);
-        const channels = (item.channels || []).join(', ') || 'No channels';
-        return `
-        <button type="button" class="cl-row" data-post="${esc(item.id)}">
-            <span class="cl-row-date"><b>${esc(prettyDate(item.date))}</b><small>${esc(fmtTime(item.time))}</small></span>
-            <span class="cl-row-main">
-                <strong>${esc(item.title || 'Untitled content')}</strong>
-                <small>${esc(channels)}${item.category ? ' · ' + esc(item.category) : ''}</small>
-            </span>
-            <span class="cl-badge st-${state}">${STATE_LABEL[state]}</span>
-        </button>`;
+    const BRANDS = {
+        facebook:  { bg: '#1877f2', glyph: 'f' },
+        instagram: { bg: 'linear-gradient(45deg,#f9a825,#e91e63,#7b1fa2)', glyph: '◎' },
+        linkedin:  { bg: '#0a66c2', glyph: 'in' },
+        tiktok:    { bg: '#000', glyph: '♪' },
+        twitter:   { bg: '#111', glyph: 'X' },
+        youtube:   { bg: '#ff0000', glyph: '▶' }
+    };
+    function brandOf(name) {
+        const k = String(name).toLowerCase();
+        const hit = Object.keys(BRANDS).find(b => k.includes(b));
+        return hit ? BRANDS[hit] : { bg: '#6b7280', glyph: String(name).charAt(0).toUpperCase() };
     }
+    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    function whenLabel(iso) {
+        const d = new Date(iso), t = new Date();
+        const y = new Date(t); y.setDate(t.getDate() - 1);
+        if (d.toDateString() === t.toDateString()) return fmtTime(`${pad(d.getHours())}:${pad(d.getMinutes())}`);
+        if (d.toDateString() === y.toDateString()) return 'Yesterday';
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+
+    const ICON_DOC = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V8h4.5L13 3.5zM8 12h8v1.5H8V12zm0 3.5h8V17H8v-1.5z"/></svg>';
+    const ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>';
+    const ICON_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" stroke-linecap="round"/></svg>';
+    const ICON_CAL = `<svg viewBox="0 0 150 140" aria-hidden="true">
+        <ellipse cx="60" cy="75" rx="52" ry="55" fill="#fbe3e6"/>
+        <rect x="28" y="28" width="92" height="88" rx="10" fill="#fff" stroke="#e5e5e5" transform="rotate(-6 74 72)"/>
+        <path d="M28 38a10 10 0 0 1 10-10h72a10 10 0 0 1 10 10v14H28z" fill="#dc1e2d" transform="rotate(-6 74 72)"/>
+        <circle cx="96" cy="86" r="14" fill="#dc1e2d"/><path d="M89 86l5 5 9-10" stroke="#fff" stroke-width="3" fill="none"/>
+    </svg>`;
+
+    const PILLS = {
+        empty:    ['idle', 'Nothing planned yet'],
+        working:  ['info', 'Being prepared'],
+        awaiting: ['warn', 'Ready for review'],
+        approved: ['ok',   'Approved']
+    };
 
     function renderOverview() {
         const items = loadItems();
         const todayStr = toDateStr(new Date());
+        const mk = todayStr.slice(0, 7);
+        const monthName = new Date().toLocaleDateString('en-US', { month: 'long' });
+        $('clSub').textContent = `Here’s your content update for ${monthName}.`;
 
-        const counts = { awaiting: 0, revision: 0, working: 0, scheduled: 0, done: 0 };
-        items.forEach(i => { counts[reviewState(i)]++; });
-        $('clStats').innerHTML = STATE_ORDER.map(k =>
-            `<div class="cl-stat"><b>${counts[k]}</b><span>${STATE_LABEL[k]}</span></div>`).join('');
+        // this month's plan
+        const month = items.filter(i => (i.date || '').startsWith(mk));
+        const pill = PILLS[monthStatus(mk)];
 
-        const today = items.filter(i => i.date === todayStr)
-            .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-        $('clToday').innerHTML = today.length
-            ? `<div class="cl-rows">${today.map(postRow).join('')}</div>`
-            : '<p class="cl-empty">Nothing planned for today.</p>';
+        // posts per platform
+        const byChannel = {};
+        month.forEach(i => (i.channels || []).forEach(c => { byChannel[c] = (byChannel[c] || 0) + 1; }));
+        const channels = Object.entries(byChannel).sort((a, b) => b[1] - a[1]);
 
-        const review = items.filter(i => reviewState(i) === 'awaiting')
-            .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
-        $('clReview').innerHTML = review.length
-            ? `<div class="cl-rows">${review.map(postRow).join('')}</div>`
-            : '<p class="cl-empty">Nothing to review right now. New submissions from your project manager will appear here.</p>';
+        // coming up
+        const upcoming = items.filter(i => i.date >= todayStr)
+            .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))
+            .slice(0, 4);
+
+        // recent conversations (last real message on each post)
+        const convos = items.map(i => {
+            const msgs = (i.comments || []).filter(c => !c.kind || c.kind === 'comment' || c.kind === 'revision');
+            return { item: i, last: msgs[msgs.length - 1] };
+        }).filter(c => c.last)
+          .sort((a, b) => b.last.at.localeCompare(a.last.at))
+          .slice(0, 3);
+        const fresh = convos.filter(c => c.last.byKey !== myKey).length;
+
+        $('clDash').innerHTML = `
+        <div class="cl-dash-left">
+            <div class="cl-card cl-hero">
+                <div class="cl-hero-art">${ICON_CAL}</div>
+                <div class="cl-hero-body">
+                    <div class="cl-hero-top"><h2>Your ${esc(monthName)} Calendar</h2><span class="cl-d-pill ${pill[0]}">${pill[1]}</span></div>
+                    <div class="cl-hero-big">${month.length} <small>planned ${month.length === 1 ? 'post' : 'posts'}</small></div>
+                    <p>${month.length ? 'Your project manager has prepared your content for this month.' : 'Your project manager is still planning this month.'}</p>
+                    <button type="button" class="cl-cta" data-go="calendar">${monthStatus(mk) === 'awaiting' ? 'Review &amp; approve →' : 'View my calendar →'}</button>
+                </div>
+            </div>
+            <div class="cl-dash-tiles">
+                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_DOC}</span><div><b>${month.length}</b><span>Planned posts</span></div></div>
+                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_SHARE}</span><div><b>${channels.length}</b><span>Social platforms</span></div></div>
+            </div>
+        </div>
+
+        <div class="cl-card cl-glance">
+            <h2>Your content at a glance</h2>
+            <p class="cl-sub2">Where your content will be shared</p>
+            ${channels.length ? channels.map(([name, n]) => {
+                const b = brandOf(name);
+                return `<div class="cl-plat"><span class="cl-plat-ico" style="background:${b.bg}">${esc(b.glyph)}</span><span class="cl-plat-name">${esc(name)}</span><b>${plural(n, 'post')}</b></div>`;
+            }).join('') : '<p class="cl-d-empty">No platforms planned for this month yet.</p>'}
+        </div>
+
+        <div class="cl-dash-bottom">
+            <div class="cl-card">
+                <div class="cl-card-head"><h2>Coming up</h2><button type="button" class="cl-link" data-go="calendar">View calendar →</button></div>
+                ${upcoming.length ? upcoming.map(i => `
+                <button type="button" class="cl-d-row" data-post="${esc(i.id)}">
+                    <span class="cl-d-date"><b>${dateOf(i.date).getDate()}</b><small>${esc(dateOf(i.date).toLocaleDateString('en-US', { month: 'short' }).toUpperCase())}</small></span>
+                    <span class="cl-d-main"><span class="cl-d-title">${esc(i.title || 'Untitled content')}</span><span class="cl-d-sub">${esc((i.channels || []).join(' · ') || 'No channels')}</span></span>
+                    <span class="cl-d-tag">${esc(i.category || 'Post')}</span>
+                </button>`).join('') : '<p class="cl-d-empty">Nothing coming up.</p>'}
+            </div>
+
+            <div class="cl-card">
+                <div class="cl-card-head"><h2>Recent conversations</h2>${fresh ? `<span class="cl-new">${fresh} new</span>` : ''}</div>
+                ${convos.length ? convos.map(({ item, last }) => {
+                    const mine = last.byKey === myKey;
+                    const line = mine ? (last.kind === 'revision' ? 'You requested changes' : 'You sent a message')
+                        : (last.role === 'pm' ? 'Your project manager replied' : `${last.by} commented`);
+                    return `
+                <button type="button" class="cl-d-row" data-post="${esc(item.id)}">
+                    <span class="cl-d-chat">${ICON_CHAT}</span>
+                    <span class="cl-d-main"><span class="cl-d-title">${esc(item.title || 'Untitled content')}</span><span class="cl-d-sub">${esc(line)}</span></span>
+                    <span class="cl-d-when">${esc(whenLabel(last.at))}</span><span class="cl-d-chev">›</span>
+                </button>`;
+                }).join('') : '<p class="cl-d-empty">No conversations yet. Open a post to message your project manager.</p>'}
+            </div>
+        </div>`;
     }
 
-    // ===== CALENDAR (view only) =====
+    // ===== CALENDAR (view only) + MONTHLY APPROVAL =====
+    // The client only approves the month. Changes to a post are asked for in that post's discussion box.
+    function renderApproval() {
+        const mk = `${viewYear}-${pad(viewMonth + 1)}`;
+        const name = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long' });
+        const s = monthStatus(mk);
+        const a = loadApprovals()[mk] || {};
+        let html;
+
+        if (s === 'empty') {
+            html = `<p class="cl-info">Nothing is planned for ${esc(name)} yet.</p>`;
+        } else if (s === 'working') {
+            html = `<p class="cl-info">Your project manager is still preparing ${esc(name)}. You’ll be notified when the calendar is ready for your approval.</p>`;
+        } else if (s === 'approved') {
+            const when = a.at ? ` on ${new Date(a.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
+            html = `<p class="cl-ok">✓ You approved the ${esc(name)} calendar${esc(when)}.</p>
+                    <button type="button" class="cl-btn ghost" data-m-unapprove>Undo approval</button>`;
+        } else {
+            html = `<p class="cl-info">Look through the posts below. To ask for a change, open the post and write in its discussion box. When you’re happy with ${esc(name)}, approve the calendar.</p>
+                    <button type="button" class="cl-btn primary" data-m-approve>Approve ${esc(name)} calendar</button>`;
+        }
+        $('clApproval').className = 'cl-approval ' + s;
+        $('clApproval').innerHTML = html;
+    }
+
+    $('clApproval').addEventListener('click', (e) => {
+        const mk = `${viewYear}-${pad(viewMonth + 1)}`;
+        const name = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long' });
+
+        if (e.target.closest('[data-m-approve]')) {
+            if (!saveApproval(mk, { status: 'approved', at: new Date().toISOString(), by: me.name })) return;
+            tellMonth('Calendar approved', `${me.name} approved the ${name} calendar.`, `approval:${mk}`, mk);
+            toast('Calendar approved. Thank you!');
+        } else if (e.target.closest('[data-m-unapprove]')) {
+            if (!saveApproval(mk, { status: 'submitted', at: new Date().toISOString(), by: me.name })) return;
+            tellMonth('Approval removed', `${me.name} removed their approval of the ${name} calendar.`, `approval:${mk}`, mk);
+        } else {
+            return;
+        }
+        refresh();
+    });
+
     function renderCalendar() {
+        renderApproval();
         const items = loadItems();
         const settings = loadSettings();
         const mk = `${viewYear}-${pad(viewMonth + 1)}`;
@@ -221,51 +372,20 @@ document.addEventListener('DOMContentLoaded', () => {
     $('clNext').addEventListener('click', () => { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } renderCalendar(); });
     $('clToday-btn').addEventListener('click', () => { viewYear = now.getFullYear(); viewMonth = now.getMonth(); renderCalendar(); });
 
-    // ===== POST WINDOW =====
+    // ===== POST WINDOW (details + discussion only) =====
     const modal = $('postModal');
 
     function openPost(id) {
         openId = id;
-        reviseOpen = false;
         modal.hidden = false;
         document.body.style.overflow = 'hidden';
         renderPost();
     }
     function closePost() {
         openId = null;
-        reviseOpen = false;
         modal.hidden = true;
         modal.innerHTML = '';
         document.body.style.overflow = '';
-    }
-
-    function actionsHtml(item, state) {
-        if (state === 'working') {
-            return '<p class="cl-info">Your project manager is still preparing this post. You’ll be notified when it’s ready for your review.</p>';
-        }
-        if (state === 'scheduled' || state === 'done') {
-            const when = item.approvedAt ? ` on ${new Date(item.approvedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
-            return `<p class="cl-ok">✓ You approved this post${esc(when)}.</p>` +
-                (state === 'scheduled' ? '<button type="button" class="cl-btn ghost" data-unapprove>Undo approval</button>' : '');
-        }
-        if (reviseOpen) {
-            return `
-            <div class="cl-revise">
-                <label for="revText">What would you like changed?</label>
-                <textarea id="revText" rows="3" placeholder="e.g. Please use a different photo, and shorten the caption."></textarea>
-                <p class="cl-err" id="revErr" role="alert"></p>
-                <div class="cl-row-btns">
-                    <button type="button" class="cl-btn" data-revise-cancel>Cancel</button>
-                    <button type="button" class="cl-btn primary" data-revise-send>Send request</button>
-                </div>
-            </div>`;
-        }
-        const note = state === 'revision'
-            ? '<p class="cl-info">You asked for changes. Your project manager has been notified and will send the updated post back to you.</p>'
-            : '';
-        return `${note}
-            <button type="button" class="cl-btn primary" data-approve>Approve post</button>
-            ${state === 'awaiting' ? '<button type="button" class="cl-btn" data-revise-open>Request changes</button>' : ''}`;
     }
 
     function threadHtml(item) {
@@ -289,10 +409,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderPost() {
         const item = loadItems().find(i => i.id === openId);
         if (!item) { closePost(); return; }
-        const state = reviewState(item);
 
         // keep anything half-typed when the window redraws
-        const draft = { comment: ($('cmText') || {}).value || '', revise: ($('revText') || {}).value || '' };
+        const draft = ($('cmText') || {}).value || '';
 
         const title = item.title || 'Untitled content';
         const channels = (item.channels || []).join(', ') || 'None';
@@ -317,15 +436,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     </dl>
                 </div>
                 <div class="cl-col-b">
-                    <span class="cl-badge st-${state}">${STATE_LABEL[state]}</span>
-
                     <h3>Caption</h3>
                     <div class="cl-caption">${item.caption && item.caption.trim() ? esc(item.caption) : '<em>No caption yet</em>'}</div>
                     ${item.caption && item.caption.trim() ? '<button type="button" class="cl-btn cl-copy" data-copy>Copy caption</button>' : ''}
 
-                    <div class="cl-actions">${actionsHtml(item, state)}</div>
-
-                    <h3>Discussion with your project manager</h3>
+                    <h3> Request revision</h3>
                     <div class="cl-thread" id="thread">${threadHtml(item)}</div>
                     <div class="cl-compose">
                         <textarea id="cmText" rows="2" placeholder="Write a message..."></textarea>
@@ -335,8 +450,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
         </div>`;
 
-        if ($('cmText')) $('cmText').value = draft.comment;
-        if ($('revText')) { $('revText').value = draft.revise; if (reviseOpen) $('revText').focus(); }
+        $('cmText').value = draft;
         const thread = $('thread');
         thread.scrollTop = thread.scrollHeight;
     }
@@ -350,40 +464,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.target.closest('[data-copy]')) {
             const item = loadItems().find(i => i.id === id);
             if (item && navigator.clipboard) navigator.clipboard.writeText(item.caption).then(() => toast('Caption copied.'), () => toast('Couldn’t copy the caption.'));
-        } else if (e.target.closest('[data-approve]')) {
-            const item = mutate(id, it => {
-                it.review = 'approved';
-                it.approvedAt = new Date().toISOString();
-                (it.comments = it.comments || []).push(newEntry('approved', 'approved this post'));
-            });
-            if (item) {
-                tell('Post approved', `${me.name} approved ${labelOf(item)}.`, `review:${item.id}`, item);
-                toast('Post approved. Thank you!');
-            }
-        } else if (e.target.closest('[data-unapprove]')) {
-            const item = mutate(id, it => {
-                it.review = 'pending';
-                delete it.approvedAt;
-                (it.comments = it.comments || []).push(newEntry('unapproved', 'removed their approval'));
-            });
-            if (item) tell('Approval removed', `${me.name} removed their approval of ${labelOf(item)}.`, `review:${item.id}`, item);
-        } else if (e.target.closest('[data-revise-open]')) {
-            reviseOpen = true;
-        } else if (e.target.closest('[data-revise-cancel]')) {
-            reviseOpen = false;
-        } else if (e.target.closest('[data-revise-send]')) {
-            const text = ($('revText').value || '').trim();
-            if (!text) { $('revErr').textContent = 'Please tell us what you’d like changed.'; $('revText').focus(); return; }
-            const item = mutate(id, it => {
-                it.review = 'revision';
-                delete it.approvedAt;
-                (it.comments = it.comments || []).push(newEntry('revision', text));
-            });
-            if (!item) return;
-            tell('Revisions requested', `${me.name} asked for changes to ${labelOf(item)}: “${snippet(text)}”`, `review:${item.id}`, item);
-            reviseOpen = false;
-            $('revText').value = '';
-            toast('Your request was sent.');
         } else if (e.target.closest('[data-send]')) {
             const box = $('cmText');
             const text = box.value.trim();
@@ -411,6 +491,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('click', (e) => {
         const trigger = e.target.closest('[data-post]');
         if (trigger && !modal.contains(trigger)) openPost(trigger.dataset.post);
+    });
+
+    // "View calendar" buttons on the overview
+    document.addEventListener('click', (e) => {
+        const go = e.target.closest('[data-go]');
+        if (go) setTab(go.dataset.go, true);
     });
 
     // ===== CHANGE PASSWORD =====
@@ -465,7 +551,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Update live when the project manager changes something in another tab
     window.addEventListener('storage', (e) => {
-        if (e.key === STORAGE_KEY || e.key === SETTINGS_KEY) refresh();
+        if (e.key === STORAGE_KEY || e.key === SETTINGS_KEY || e.key === APPROVAL_KEY) refresh();
     });
 
     // Opened from a notification (?post=ID), or straight to the calendar (#calendar)
