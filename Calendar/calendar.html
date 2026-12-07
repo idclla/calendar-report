@@ -224,7 +224,18 @@
                 <span class="eyebrow" id="modalEyebrow">ADD TO YOUR CALENDAR</span>
                 <h2 id="modalTitle">Create new content</h2>
             </div>
-            <button class="close-btn" id="closeModalBtn" type="button" aria-label="Close"><i data-lucide="x"></i></button>
+            <div class="modal-head-actions">
+                <!-- DISCUSSION ICON: appears only when editing an existing post -->
+                <a class="discuss-link hidden" id="discussLink" href="#"
+                   aria-label="Open discussion" title="Open discussion">
+                    <i data-lucide="message-circle"></i>
+                    <span class="review-badge" id="reviewBadge"></span>
+                </a>
+
+                <button class="close-btn" id="closeModalBtn" type="button" aria-label="Close">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
         </div>
 
         <form id="contentForm" novalidate>
@@ -319,14 +330,6 @@
                         <span>A post is ready for review when it has a caption and either artwork or a video link.</span>
                     </div>
 
-                    <!-- LINK TO THE DISCUSSION PAGE (shown when editing an existing post) -->
-                    <a class="discuss-link hidden" id="discussLink" href="#">
-                        <span class="discuss-text">
-                            <strong>Discussion with the client</strong>
-                            <small id="discussMeta"></small>
-                        </span>
-                        <span class="review-badge" id="reviewBadge"></span>
-                    </a>
                 </div>
             </div>
 

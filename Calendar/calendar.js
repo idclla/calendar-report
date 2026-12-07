@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Each client has their own saved calendar.
     const STORAGE_KEY = 'onepoint-content-items:' + clientId;
     const SETTINGS_KEY = 'onepoint-content-settings:' + clientId;
-        const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId;   // one approval per month
+    const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId;
 
     const DEFAULT_CHANNELS = [
         'Facebook', 'Instagram', 'LinkedIn', 'Threads', 'TikTok', 'YouTube',
@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ===== STATE =====
     const today = new Date();
-    const monthParam = (params.get('month') || '').match(/^(\d{4})-(\d{2})$/);   // from a notification link
+    const monthParam = (params.get('month') || '').match(/^(\d{4})-(\d{2})$/);
     let viewYear = monthParam ? Number(monthParam[1]) : today.getFullYear();
     let viewMonth = monthParam ? Number(monthParam[2]) - 1 : today.getMonth();
     let view = 'calendar';
@@ -82,7 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let draftArtwork = null;
     let draftChannels = new Set();
     let draggedId = null;
-    const expandedDays = new Set();   // days where "+N more" was opened
+    const expandedDays = new Set();
 
     let items = load(STORAGE_KEY, []);
     let settings = load(SETTINGS_KEY, { theme: {}, tagline: {}, customChannels: [] });
@@ -132,14 +132,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function status(item) {
         const hasCaption = !!(item.caption && item.caption.trim());
-        // The visual can be artwork OR a video link: a post is ready with a caption plus either one
         const hasArt = !!(item.artwork || item.videoUrl);
         return { hasCaption, hasArt, ready: hasCaption && hasArt };
     }
 
-    // Where a post stands in the client's review (the client and post pages use the same rules)
-        // Posts aren't approved one by one: the client approves the month after you send it
+    // ===== CLIENT REVIEW STATUS =====
     function loadApprovals() { return load(APPROVAL_KEY, {}); }
+
     function reviewState(item) {
         if (!status(item).ready) return 'working';
         const a = loadApprovals()[item.date.slice(0, 7)];
@@ -147,6 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (a && a.status === 'submitted') return 'awaiting';
         return 'working';
     }
+
     const STATE_LABEL = {
         working: 'Being worked on',
         awaiting: 'Awaiting calendar approval',
@@ -159,7 +159,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const [h, m] = t.split(':').map(Number);
         return `${((h + 11) % 12) + 1}:${pad(m)} ${h >= 12 ? 'PM' : 'AM'}`;
     }
-    function refreshIcons() { if (window.lucide) window.lucide.createIcons(); }
+
+    function refreshIcons() {
+        if (window.lucide) window.lucide.createIcons();
+    }
+
     function el(tag, className, text) {
         const node = document.createElement(tag);
         if (className) node.className = className;
@@ -168,7 +172,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ===== POST BUDGET + VIDEO LINK =====
-    // Returns '' for empty, the cleaned link, or null when it isn't a usable http(s) link.
     function cleanVideoUrl(raw) {
         let u = String(raw || '').trim();
         if (!u) return '';
@@ -178,11 +181,15 @@ document.addEventListener('DOMContentLoaded', () => {
             return /^https?:$/.test(x.protocol) && x.hostname.includes('.') ? x.href : null;
         } catch (e) { return null; }
     }
+
     function parseBudget(raw) {
         const n = parseFloat(String(raw || '').replace(/,/g, ''));
         return isFinite(n) && n > 0 ? n : 0;
     }
-    function syncBudgetCurrency() { fBudgetCur.textContent = settings.currency; }
+
+    function syncBudgetCurrency() {
+        fBudgetCur.textContent = settings.currency;
+    }
 
     fVideo.addEventListener('input', () => fVideo.classList.remove('invalid'));
     fBudget.addEventListener('focus', (e) => e.target.select());
@@ -192,8 +199,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // ===== NOTIFICATIONS =====
-    // roles: who should hear about it ('client', 'pm' = this client's PM, 'exec' = all executives).
-    // The person who did the thing is never notified about their own action.
     function tell(roles, title, message, dedupe, month, postId) {
         Auth.notify({
             to: Auth.audience(clientId, roles, me),
@@ -201,8 +206,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-        // Content changes don't notify the client. The whole month is sent with the review bar.
-    // An executive's changes are still passed on to the client's PM.
     function announce(kind, item) {
         if (me.role !== 'exec') return;
         const verb = { added: 'added', updated: 'updated', moved: 'rescheduled', removed: 'removed' }[kind];
@@ -210,7 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tell(['pm'], `Content ${verb} by an executive`, `${me.name} ${verb} ${label}.`, `exec:${item.id}`, item.date.slice(0, 7), item.id);
     }
 
-    // ===== PAGE CHROME: heading, account menu =====
+    // ===== PAGE CHROME: HEADING AND ACCOUNT MENU =====
     const eyebrow = document.querySelector('.cal-header .eyebrow');
     if (eyebrow) eyebrow.textContent = `CONTENT PLANNER · ${client.name.toUpperCase()}`;
 
@@ -218,7 +221,11 @@ document.addEventListener('DOMContentLoaded', () => {
     $('calName').textContent = me.name;
     $('calRole').textContent = ROLE_LABEL[me.role] || '';
     $('calSignOut').addEventListener('click', () => Auth.signOut(LOGIN_URL));
-    $('calPassword').addEventListener('click', () => { $('calAccount').open = false; openPasswordModal(); });
+    $('calPassword').addEventListener('click', () => {
+        $('calAccount').open = false;
+        openPasswordModal();
+    });
+
     document.addEventListener('click', (e) => {
         const menu = $('calAccount');
         if (menu.open && !menu.contains(e.target)) menu.open = false;
@@ -246,24 +253,49 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 </form>
             </div>`;
+
         document.body.appendChild(overlay);
         refreshIcons();
 
-        const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
-        const onKey = (e) => { if (e.key === 'Escape') close(); };
+        const close = () => {
+            overlay.remove();
+            document.removeEventListener('keydown', onKey);
+        };
+
+        const onKey = (e) => {
+            if (e.key === 'Escape') close();
+        };
+
         document.addEventListener('keydown', onKey);
-        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
+        overlay.addEventListener('mousedown', (e) => {
+            if (e.target === overlay) close();
+        });
+
         overlay.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', close));
         overlay.querySelector('#pwNew').focus();
 
         overlay.querySelector('#pwForm').addEventListener('submit', (e) => {
             e.preventDefault();
+
             const a = overlay.querySelector('#pwNew').value;
             const b = overlay.querySelector('#pwConfirm').value;
             const err = overlay.querySelector('#pwErr');
-            if (a.length < 8) { err.textContent = 'Use at least 8 characters.'; return; }
-            if (a !== b) { err.textContent = 'The passwords don’t match.'; return; }
-            if (!Auth.changePassword(a)) { err.textContent = 'Couldn’t update the password. Please sign in again.'; return; }
+
+            if (a.length < 8) {
+                err.textContent = 'Use at least 8 characters.';
+                return;
+            }
+
+            if (a !== b) {
+                err.textContent = 'The passwords don’t match.';
+                return;
+            }
+
+            if (!Auth.changePassword(a)) {
+                err.textContent = 'Couldn’t update the password. Please sign in again.';
+                return;
+            }
+
             close();
             alert('Password updated.');
         });
@@ -272,23 +304,28 @@ document.addEventListener('DOMContentLoaded', () => {
     // ===== FILTERS =====
     function matches(item) {
         const q = filterSearch.value.trim().toLowerCase();
+
         if (q) {
             const hay = `${item.title} ${item.caption} ${(item.channels || []).join(' ')}`.toLowerCase();
             if (!hay.includes(q)) return false;
         }
+
         const s = status(item);
         const r = filterReadiness.value;
+
         if (r === 'ready' && !s.ready) return false;
         if (r === 'caption' && s.hasCaption) return false;
         if (r === 'artwork' && s.hasArt) return false;
         if (filterChannel.value && !(item.channels || []).includes(filterChannel.value)) return false;
         if (filterCategory.value && item.category !== filterCategory.value) return false;
+
         return true;
     }
 
     function fillFilters() {
         const keepChannel = filterChannel.value;
         filterChannel.innerHTML = '<option value="">All channels</option>';
+
         allChannels().forEach(c => filterChannel.add(new Option(c, c)));
         filterChannel.value = keepChannel;
 
@@ -300,6 +337,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ===== STATS =====
     function renderStats() {
         const month = items.filter(i => i.date.startsWith(monthKey()));
+
         $('statPosts').textContent = month.length;
         $('statReady').textContent = month.filter(i => status(i).ready).length;
         $('statCaptions').textContent = month.filter(i => !status(i).hasCaption).length;
@@ -307,10 +345,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ===== CONTENT CARD =====
-    // compact = true shows a slim, title-only row (used when a day has 2+ posts)
     function buildCard(item, compact = false) {
         const s = status(item);
-const card = el('div', 'content-card' + (compact ? ' compact' : ''));
+        const card = el('div', 'content-card' + (compact ? ' compact' : ''));
+
         card.setAttribute('role', 'button');
         card.tabIndex = 0;
         card.draggable = canEdit;
@@ -325,6 +363,7 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
         const left = el('div');
         left.style.minWidth = '0';
         left.appendChild(el('span', 'card-time', formatTime(item.time)));
+
         const ch = item.channels || [];
         if (ch.length) {
             const chText = ch.length > 1 ? `${ch[0]} +${ch.length - 1}` : ch[0];
@@ -354,6 +393,7 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData('text/plain', item.id);
             });
+
             card.addEventListener('dragend', () => {
                 draggedId = null;
                 card.classList.remove('dragging');
@@ -383,9 +423,12 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
             const dow = date.getDay();
 
             const cell = el('div', 'day-cell');
+
             if (!inMonth) cell.classList.add('muted');
             else if (dow === 0 || dow === 6) cell.classList.add('weekend');
+
             if (dateStr === todayStr) cell.classList.add('today');
+
             cell.dataset.date = dateStr;
 
             const top = el('div', 'day-top');
@@ -401,12 +444,13 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
             }
 
             const events = el('div', 'day-events');
+
             const dayItems = visible
                 .filter(it => it.date === dateStr)
                 .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 
             const MAX_SHOWN = 3;
-            const multi = dayItems.length > 1;                      // 2+ posts → compact rows
+            const multi = dayItems.length > 1;
             const collapsed = dayItems.length > MAX_SHOWN && !expandedDays.has(dateStr);
             const shown = collapsed ? dayItems.slice(0, MAX_SHOWN - 1) : dayItems;
 
@@ -415,26 +459,30 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
             if (collapsed) {
                 const more = el('button', 'more-btn', `+${dayItems.length - shown.length} more`);
                 more.type = 'button';
+
                 more.addEventListener('click', (e) => {
                     e.stopPropagation();
                     expandedDays.add(dateStr);
                     renderCalendar();
                 });
+
                 events.appendChild(more);
             } else if (dayItems.length > MAX_SHOWN) {
                 const less = el('button', 'more-btn', 'Show less');
                 less.type = 'button';
+
                 less.addEventListener('click', (e) => {
                     e.stopPropagation();
                     expandedDays.delete(dateStr);
                     renderCalendar();
                 });
+
                 events.appendChild(less);
             }
 
             cell.append(top, events);
 
-            // drop target (only people who can edit can move content)
+            // Drop target: only people who can edit can move content.
             if (canEdit) {
                 cell.addEventListener('dragover', (e) => {
                     if (!draggedId) return;
@@ -442,18 +490,25 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
                     e.dataTransfer.dropEffect = 'move';
                     cell.classList.add('drop-target');
                 });
+
                 cell.addEventListener('dragleave', (e) => {
-                    if (!cell.contains(e.relatedTarget)) cell.classList.remove('drop-target');
+                    if (!cell.contains(e.relatedTarget)) {
+                        cell.classList.remove('drop-target');
+                    }
                 });
+
                 cell.addEventListener('drop', (e) => {
                     e.preventDefault();
                     cell.classList.remove('drop-target');
+
                     const id = draggedId || e.dataTransfer.getData('text/plain');
                     const item = items.find(x => x.id === id);
+
                     if (item && item.date !== dateStr) {
                         item.date = dateStr;
+
                         if (persist()) {
-                            announce('moved', item, status(item).ready);
+                            announce('moved', item);
                             renderAll();
                         }
                     }
@@ -462,12 +517,14 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
 
             calendarDays.appendChild(cell);
         }
+
         refreshIcons();
     }
 
     // ===== LIST VIEW =====
     function renderList() {
         listView.innerHTML = '';
+
         const rows = items
             .filter(i => i.date.startsWith(monthKey()) && matches(i))
             .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
@@ -488,6 +545,7 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
             const d = new Date(`${item.date}T00:00:00`);
             const date = el('div', 'list-date',
                 d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+
             date.appendChild(el('small', '', formatTime(item.time)));
 
             const title = el('div', 'list-title', item.title || 'Untitled content');
@@ -500,12 +558,15 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
 
             row.append(date, title, sub, chips);
             row.addEventListener('click', () => openModal(null, item));
+
             listView.appendChild(row);
         });
     }
 
+    // ===== RENDER ALL =====
     function renderAll() {
         renderStats();
+
         $('themeMonth').textContent = monthLabel();
         $('campaignTheme').value = settings.theme[monthKey()] || '';
         $('tagline').value = settings.tagline[monthKey()] || '';
@@ -513,27 +574,49 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
         calendarView.classList.toggle('hidden', view !== 'calendar');
         listView.classList.toggle('hidden', view !== 'list');
 
-        if (view === 'calendar') renderCalendar(); else renderList();
+        if (view === 'calendar') renderCalendar();
+        else renderList();
+
         fillFilters();
         renderOverview();
         renderFeedback();
-                if (window.ReviewBar) {
-            ReviewBar.render($('reviewBar'), { clientId, month: monthKey(), items, me, onChange: renderAll });
+
+        if (window.ReviewBar) {
+            ReviewBar.render($('reviewBar'), {
+                clientId,
+                month: monthKey(),
+                items,
+                me,
+                onChange: renderAll
+            });
         }
+
         refreshIcons();
     }
 
     // ===== NAVIGATION =====
     $('prevMonth').addEventListener('click', () => {
         viewMonth--;
-        if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+
+        if (viewMonth < 0) {
+            viewMonth = 11;
+            viewYear--;
+        }
+
         renderAll();
     });
+
     $('nextMonth').addEventListener('click', () => {
         viewMonth++;
-        if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+
+        if (viewMonth > 11) {
+            viewMonth = 0;
+            viewYear++;
+        }
+
         renderAll();
     });
+
     $('todayBtn').addEventListener('click', () => {
         viewYear = today.getFullYear();
         viewMonth = today.getMonth();
@@ -543,8 +626,10 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
     document.querySelectorAll('.view-toggle button').forEach(btn => {
         btn.addEventListener('click', () => {
             view = btn.dataset.view;
+
             document.querySelectorAll('.view-toggle button')
                 .forEach(b => b.classList.toggle('active', b === btn));
+
             renderAll();
         });
     });
@@ -558,6 +643,7 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
         settings.theme[monthKey()] = e.target.value;
         persist();
     });
+
     $('tagline').addEventListener('input', (e) => {
         if (!canEdit) return;
         settings.tagline[monthKey()] = e.target.value;
@@ -566,52 +652,86 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
 
     // ===== MODAL =====
     CATEGORIES.forEach(c => fCategory.add(new Option(c, c)));
+
     function fillGoalSelect(selected) {
         fGoal.innerHTML = '';
+
         const list = [...goals()];
         if (selected && !list.includes(selected)) list.push(selected);
+
         list.forEach(g => fGoal.add(new Option(g, g)));
         fGoal.value = selected && list.includes(selected) ? selected : list[0];
     }
 
-    let addingChannel = false;   // the inline "add a new channel" box is showing
+    let addingChannel = false;
 
     function renderChannelPicker() {
         channelList.innerHTML = '';
 
-        // one toggle chip per channel
+        // One toggle chip per channel.
         allChannels().forEach(name => {
-            const chip = el('button', 'channel-chip' + (draftChannels.has(name) ? ' on' : ''), name);
+            const chip = el('button',
+                'channel-chip' + (draftChannels.has(name) ? ' on' : ''),
+                name
+            );
+
             chip.type = 'button';
             chip.setAttribute('aria-pressed', String(draftChannels.has(name)));
+
             chip.addEventListener('click', () => {
-                if (draftChannels.has(name)) draftChannels.delete(name); else draftChannels.add(name);
+                if (draftChannels.has(name)) {
+                    draftChannels.delete(name);
+                } else {
+                    draftChannels.add(name);
+                }
+
                 chip.classList.toggle('on', draftChannels.has(name));
                 chip.setAttribute('aria-pressed', String(draftChannels.has(name)));
                 updateChannelCount();
             });
+
             channelList.appendChild(chip);
         });
 
-        // the last item is either the "+ Add a new channel" chip or the inline box
+        // The last item is either the add-channel chip or the inline box.
         if (addingChannel) {
             const wrap = el('span', 'channel-add-inline');
+
             const input = document.createElement('input');
             input.type = 'text';
             input.placeholder = 'Channel name';
             input.maxLength = 30;
             input.setAttribute('aria-label', 'New channel name');
+
             const add = el('button', 'channel-chip on', 'Add');
             add.type = 'button';
+
             const cancel = el('button', 'channel-chip', 'Cancel');
             cancel.type = 'button';
 
-            const submit = () => { if (addCustomChannel(input.value)) addingChannel = false; renderChannelPicker(); };
+            const submit = () => {
+                if (addCustomChannel(input.value)) addingChannel = false;
+                renderChannelPicker();
+            };
+
             add.addEventListener('click', submit);
-            cancel.addEventListener('click', () => { addingChannel = false; renderChannelPicker(); });
+
+            cancel.addEventListener('click', () => {
+                addingChannel = false;
+                renderChannelPicker();
+            });
+
             input.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') { e.preventDefault(); submit(); }
-                if (e.key === 'Escape') { e.stopPropagation(); addingChannel = false; renderChannelPicker(); }
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    submit();
+                }
+
+                if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    addingChannel = false;
+                    renderChannelPicker();
+                }
             });
 
             wrap.append(input, add, cancel);
@@ -620,9 +740,15 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
         } else {
             const addChip = el('button', 'channel-chip add', '+ Add a new channel');
             addChip.type = 'button';
-            addChip.addEventListener('click', () => { addingChannel = true; renderChannelPicker(); });
+
+            addChip.addEventListener('click', () => {
+                addingChannel = true;
+                renderChannelPicker();
+            });
+
             channelList.appendChild(addChip);
         }
+
         updateChannelCount();
     }
 
@@ -632,13 +758,17 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
 
     function setArtwork(dataUrl) {
         draftArtwork = dataUrl;
+
         artImg.classList.toggle('hidden', !dataUrl);
         artEmpty.classList.toggle('hidden', !!dataUrl);
         removeArtBtn.classList.toggle('hidden', !dataUrl);
+
         uploadLabel.textContent = dataUrl ? 'Replace artwork' : 'Upload artwork';
+
         if (dataUrl) artImg.src = dataUrl;
     }
 
+    // ===== OPEN CONTENT MODAL =====
     function openModal(dateStr, item) {
         editingId = item ? item.id : null;
 
@@ -647,14 +777,26 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
         $('deleteBtn').classList.toggle('hidden', !item);
 
         fTitle.value = item ? item.title : '';
-        fDate.value = item ? item.date : (dateStr || toDateStr(new Date(viewYear, viewMonth,
-            (viewYear === today.getFullYear() && viewMonth === today.getMonth()) ? today.getDate() : 1)));
+
+        fDate.value = item
+            ? item.date
+            : (dateStr || toDateStr(new Date(
+                viewYear,
+                viewMonth,
+                (viewYear === today.getFullYear() && viewMonth === today.getMonth())
+                    ? today.getDate()
+                    : 1
+            )));
+
         fTime.value = item ? (item.time || '') : '09:00';
         fCategory.value = item ? item.category : CATEGORIES[0];
+
         fillGoalSelect(item ? item.goal : goals()[0]);
+
         fCaption.value = item ? item.caption : '';
         fBudget.value = item && item.budget ? money(item.budget) : '';
         fVideo.value = item ? (item.videoUrl || '') : '';
+
         fVideo.classList.remove('invalid');
         syncBudgetCurrency();
 
@@ -666,9 +808,13 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
         setArtwork(item ? item.artwork : null);
 
         fTitle.classList.remove('invalid');
+
+        // Update the discussion icon for the selected post.
         renderDiscussLink();
+
         modal.classList.add('show');
         document.body.style.overflow = 'hidden';
+
         fTitle.focus();
         refreshIcons();
     }
@@ -682,32 +828,48 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
     $('openModalBtn').addEventListener('click', () => openModal());
     $('closeModalBtn').addEventListener('click', closeModal);
     $('cancelBtn').addEventListener('click', closeModal);
-    modal.addEventListener('mousedown', (e) => { if (e.target === modal) closeModal(); });
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && modal.classList.contains('show')) closeModal();
+
+    modal.addEventListener('mousedown', (e) => {
+        if (e.target === modal) closeModal();
     });
 
-    // Adds a channel to the saved list (so it shows up for every future post) and selects it here.
-    // Returns true if something was added or selected.
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.classList.contains('show')) {
+            closeModal();
+        }
+    });
+
+        // ===== ADD CUSTOM CHANNEL =====
     function addCustomChannel(raw) {
         const name = String(raw || '').trim();
         if (!name) return false;
+
         const existing = allChannels().find(c => c.toLowerCase() === name.toLowerCase());
         const finalName = existing || name;
+
         if (!existing) {
             settings.customChannels.push(name);
-            // Save only the settings right away, so the new channel is there next time
-            // without overwriting posts the client may have changed in the meantime.
-            try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* saved with the post instead */ }
-            fillFilters();   // also offer it in the calendar's channel filter
+
+            try {
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+            } catch (e) {
+                // Saved with the post instead.
+            }
+
+            fillFilters();
         }
+
         draftChannels.add(finalName);
         return true;
     }
 
-    // ===== ARTWORK UPLOAD (resized to keep storage small) =====
+    // ===== ARTWORK UPLOAD =====
     $('uploadBtn').addEventListener('click', () => fArtwork.click());
-    removeArtBtn.addEventListener('click', () => { fArtwork.value = ''; setArtwork(null); });
+
+    removeArtBtn.addEventListener('click', () => {
+        fArtwork.value = '';
+        setArtwork(null);
+    });
 
     fArtwork.addEventListener('change', () => {
         const file = fArtwork.files[0];
@@ -718,6 +880,7 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
             fArtwork.value = '';
             return;
         }
+
         if (file.size > 2 * 1024 * 1024) {
             alert('The maximum file size is 2 MB.');
             fArtwork.value = '';
@@ -725,23 +888,30 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
         }
 
         const reader = new FileReader();
+
         reader.onload = (e) => {
             const img = new Image();
+
             img.onload = () => {
                 const MAX = 900;
                 const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+
                 const canvas = document.createElement('canvas');
                 canvas.width = Math.round(img.width * scale);
                 canvas.height = Math.round(img.height * scale);
+
                 const ctx = canvas.getContext('2d');
                 ctx.fillStyle = '#fff';
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
                 ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
                 setArtwork(canvas.toDataURL('image/jpeg', 0.82));
             };
+
             img.onerror = () => alert('That image could not be read.');
             img.src = e.target.result;
         };
+
         reader.readAsDataURL(file);
     });
 
@@ -749,31 +919,44 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
     $('copyCaptionBtn').addEventListener('click', async () => {
         const text = fCaption.value;
         if (!text.trim()) return;
+
         const btn = $('copyCaptionBtn');
+
         try {
             await navigator.clipboard.writeText(text);
         } catch (e) {
             fCaption.select();
             document.execCommand('copy');
         }
+
         const original = btn.innerHTML;
         btn.textContent = 'Copied!';
-        setTimeout(() => { btn.innerHTML = original; refreshIcons(); }, 1400);
+
+        setTimeout(() => {
+            btn.innerHTML = original;
+            refreshIcons();
+        }, 1400);
     });
 
-    // ===== SAVE / DELETE =====
+    // ===== SAVE CONTENT =====
     form.addEventListener('submit', (e) => {
         e.preventDefault();
 
         const title = fTitle.value.trim();
+
         if (!title) {
             fTitle.classList.add('invalid');
             fTitle.focus();
             return;
         }
-        if (!fDate.value) { fDate.focus(); return; }
+
+        if (!fDate.value) {
+            fDate.focus();
+            return;
+        }
 
         const videoUrl = cleanVideoUrl(fVideo.value);
+
         if (videoUrl === null) {
             fVideo.classList.add('invalid');
             fVideo.focus();
@@ -793,22 +976,35 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
             videoUrl
         };
 
-               let item;
+        let item;
         const isNew = !editingId;
-        items = load(STORAGE_KEY, items);   // pick up anything the client did meanwhile
+
+        // Pick up anything the client did in another tab.
+        items = load(STORAGE_KEY, items);
 
         if (editingId) {
             item = items.find(i => i.id === editingId);
+
+            if (!item) {
+                alert('This content could not be found. Please refresh the calendar.');
+                return;
+            }
+
             Object.assign(item, data);
         } else {
-            item = { id: String(Date.now()) + Math.random().toString(36).slice(2, 6), ...data };
+            item = {
+                id: String(Date.now()) + Math.random().toString(36).slice(2, 6),
+                ...data
+            };
+
             items.push(item);
         }
 
         if (!persist()) return;
+
         announce(isNew ? 'added' : 'updated', item);
 
-        // jump to the saved month so the new card is visible
+        // Jump to the saved month's calendar.
         const d = new Date(`${data.date}T00:00:00`);
         viewYear = d.getFullYear();
         viewMonth = d.getMonth();
@@ -817,71 +1013,124 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
         renderAll();
     });
 
-    fTitle.addEventListener('input', () => fTitle.classList.remove('invalid'));
+    fTitle.addEventListener('input', () => {
+        fTitle.classList.remove('invalid');
+    });
 
+    // ===== DELETE CONTENT =====
     $('deleteBtn').addEventListener('click', () => {
         const item = items.find(i => i.id === editingId);
         if (!item) return;
+
         if (!confirm(`Delete "${item.title}"?`)) return;
+
         const wasReady = status(item).ready;
+
         items = items.filter(i => i.id !== editingId);
-        persist();
+
+        if (!persist()) return;
+
         announce('removed', item, wasReady);
+
         closeModal();
         renderAll();
     });
 
-    // ===== LINK TO THE DISCUSSION PAGE (shown when editing an existing post) =====
+    // ===== DISCUSSION ICON =====
+    // The icon is displayed in the modal header beside the close button.
+    // It appears only when editing an existing post.
+
     const discussLink = $('discussLink');
+
     const currentItem = () => items.find(i => i.id === editingId);
 
     function renderDiscussLink() {
         const item = currentItem();
+
+        // Hide the discussion icon when creating new content.
         discussLink.classList.toggle('hidden', !item);
+
         if (!item) return;
 
         const st = reviewState(item);
-        const n = (item.comments || []).length;
-        $('reviewBadge').textContent = STATE_LABEL[st];
+        const messageCount = (item.comments || []).length;
+
+        const messageLabel = messageCount === 1
+            ? '1 message'
+            : `${messageCount} messages`;
+
+        const statusLabel = STATE_LABEL[st];
+
+        // Badge shows the number of messages.
+        $('reviewBadge').textContent = messageCount > 0 ? messageCount : '';
         $('reviewBadge').className = 'review-badge st-' + st;
-        $('discussMeta').textContent = (n ? `${n} message${n === 1 ? '' : 's'}` : 'No messages yet') + ' · Open the discussion';
-        discussLink.href = `../Post/post.html?client=${clientId}&post=${encodeURIComponent(item.id)}`;
+
+        // Tooltip and accessibility label.
+        discussLink.title = `Open discussion · ${messageLabel} · ${statusLabel}`;
+
+        discussLink.setAttribute(
+            'aria-label',
+            `Open discussion. ${messageLabel}. ${statusLabel}.`
+        );
+
+        // Link to the discussion page for this exact post.
+        discussLink.href =
+            `../Post/post.html?client=${clientId}&post=${encodeURIComponent(item.id)}`;
     }
 
+    // Refresh content and discussion status when another tab changes storage.
     window.addEventListener('storage', (e) => {
         if (e.key !== STORAGE_KEY && e.key !== APPROVAL_KEY) return;
+
         items = load(STORAGE_KEY, []);
+
         renderAll();
-        if (modal.classList.contains('show')) renderDiscussLink();
+
+        if (modal.classList.contains('show')) {
+            renderDiscussLink();
+        }
     });
 
     // ===== MONTHLY OVERVIEW / FEEDBACK PANELS =====
     const overviewPanel = document.querySelector('[data-acc="overview"]');
     const feedbackPanel = document.querySelector('[data-acc="feedback"]');
+
     const overviewTrigger = $('openOverviewBtn');
     const feedbackTrigger = $('openFeedbackBtn');
 
     function setAccordion(acc, open) {
         acc.classList.toggle('open', open);
+
         acc.querySelector('.acc-head').setAttribute('aria-expanded', String(open));
-        const trigger = acc.dataset.acc === 'overview' ? overviewTrigger : feedbackTrigger;
+
+        const trigger = acc.dataset.acc === 'overview'
+            ? overviewTrigger
+            : feedbackTrigger;
+
         trigger.setAttribute('aria-expanded', String(open));
+
         if (open) {
             const other = acc === overviewPanel ? feedbackPanel : overviewPanel;
+
             other.classList.remove('open');
             other.querySelector('.acc-head').setAttribute('aria-expanded', 'false');
-            const otherTrigger = other === overviewPanel ? overviewTrigger : feedbackTrigger;
+
+            const otherTrigger = other === overviewPanel
+                ? overviewTrigger
+                : feedbackTrigger;
+
             otherTrigger.setAttribute('aria-expanded', 'false');
         }
     }
 
-    // Panels start closed so they never add height to the calendar page.
+    // Panels start closed.
     setAccordion(overviewPanel, false);
     setAccordion(feedbackPanel, false);
 
     overviewTrigger.addEventListener('click', () => {
         setAccordion(overviewPanel, !overviewPanel.classList.contains('open'));
     });
+
     feedbackTrigger.addEventListener('click', () => {
         setAccordion(feedbackPanel, !feedbackPanel.classList.contains('open'));
     });
@@ -899,43 +1148,65 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
             setAccordion(feedbackPanel, false);
         }
     });
+
     [overviewPanel, feedbackPanel].forEach(panel => {
         panel.addEventListener('click', (e) => {
-            if (e.target === panel) setAccordion(panel, false);
+            if (e.target === panel) {
+                setAccordion(panel, false);
+            }
         });
     });
 
-    // Close a utility panel when the user clicks outside its dialog surface.
+    // Close a utility panel when clicking outside it.
     document.addEventListener('pointerdown', (e) => {
         const openPanel = document.querySelector('.panel-overlay.open');
-        if (openPanel && !openPanel.contains(e.target) &&
-            e.target !== overviewTrigger && !overviewTrigger.contains(e.target) &&
-            e.target !== feedbackTrigger && !feedbackTrigger.contains(e.target)) {
+
+        if (
+            openPanel &&
+            !openPanel.contains(e.target) &&
+            e.target !== overviewTrigger &&
+            !overviewTrigger.contains(e.target) &&
+            e.target !== feedbackTrigger &&
+            !feedbackTrigger.contains(e.target)
+        ) {
             setAccordion(openPanel, false);
         }
     });
 
     // ===== MONTHLY OVERVIEW =====
-    let draftGoals = null; // non-null while "Manage goals" is active
+    let draftGoals = null;
 
     function money(n) {
-        return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return Number(n || 0).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
     }
 
     function renderOverview() {
         const month = items.filter(i => i.date.startsWith(monthKey()));
 
-        // channel totals
+        // Channel totals.
         const totals = {};
-        month.forEach(i => (i.channels || []).forEach(c => { totals[c] = (totals[c] || 0) + 1; }));
-        const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+
+        month.forEach(i => {
+            (i.channels || []).forEach(c => {
+                totals[c] = (totals[c] || 0) + 1;
+            });
+        });
+
+        const entries = Object.entries(totals)
+            .sort((a, b) => b[1] - a[1]);
+
         const box = $('channelTotals');
         box.innerHTML = '';
+
         if (!entries.length) {
             box.className = 'channel-totals empty';
             box.textContent = 'Channel totals will appear when you add content.';
         } else {
             box.className = 'channel-totals';
+
             entries.forEach(([name, count]) => {
                 const row = el('div', 'total-row');
                 row.append(el('span', '', name), el('strong', '', count));
@@ -943,17 +1214,23 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
             });
         }
 
-        // budget
+        // Budget.
         $('currencySelect').value = settings.currency;
 
-        // how much of the month's media budget the individual posts add up to
-        const allocated = month.reduce((sum, i) => sum + (Number(i.budget) || 0), 0);
+        const allocated = month.reduce(
+            (sum, i) => sum + (Number(i.budget) || 0),
+            0
+        );
+
         const planned = settings.budget[monthKey()] || 0;
         const budgetNote = document.querySelector('.budget-text span');
+
         if (budgetNote) {
             budgetNote.textContent = allocated
                 ? `Allocated to posts: ${settings.currency}${money(allocated)}` +
-                  (planned ? ` of ${settings.currency}${money(planned)}${allocated > planned ? ' (over budget)' : ''}` : '')
+                  (planned
+                    ? ` of ${settings.currency}${money(planned)}${allocated > planned ? ' (over budget)' : ''}`
+                    : '')
                 : 'Planned paid media spend this month';
         }
 
@@ -961,33 +1238,45 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
             $('budgetInput').value = money(settings.budget[monthKey()]);
         }
 
-        // goals
+        // Goals.
         const list = $('goalList');
         list.innerHTML = '';
+
         $('manageGoalsLabel').textContent = draftGoals ? 'Done' : 'Manage goals';
-        $('addGoalBtn').classList.toggle('hidden', !draftGoals || draftGoals.length >= 8);
+        $('addGoalBtn').classList.toggle(
+            'hidden',
+            !draftGoals || draftGoals.length >= 8
+        );
 
         if (draftGoals) {
             draftGoals.forEach((g, idx) => {
                 const row = el('div', 'goal-row');
+
                 row.appendChild(el('span', 'goal-num', pad(idx + 1)));
+
                 const input = document.createElement('input');
                 input.type = 'text';
                 input.value = g.name;
                 input.maxLength = 40;
                 input.setAttribute('aria-label', `Goal ${idx + 1}`);
-                input.addEventListener('input', () => { g.name = input.value; });
+
+                input.addEventListener('input', () => {
+                    g.name = input.value;
+                });
+
                 row.appendChild(input);
 
                 const del = el('button', 'goal-remove');
                 del.type = 'button';
                 del.setAttribute('aria-label', 'Remove goal');
                 del.innerHTML = '<i data-lucide="x"></i>';
+
                 del.addEventListener('click', () => {
                     draftGoals.splice(idx, 1);
                     renderOverview();
                     refreshIcons();
                 });
+
                 row.appendChild(del);
                 list.appendChild(row);
             });
@@ -995,13 +1284,19 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
             goals().forEach((name, idx) => {
                 const count = month.filter(i => i.goal === name).length;
                 const row = el('div', 'goal-row');
-                row.append(el('span', 'goal-num', pad(idx + 1)), el('span', 'goal-name', name),
-                    el('strong', 'goal-count', count));
+
+                row.append(
+                    el('span', 'goal-num', pad(idx + 1)),
+                    el('span', 'goal-name', name),
+                    el('strong', 'goal-count', count)
+                );
+
                 list.appendChild(row);
             });
         }
     }
 
+        // ===== CURRENCY SELECTOR =====
     $('currencySelect').addEventListener('change', (e) => {
         settings.currency = e.target.value;
         persist();
@@ -1009,185 +1304,327 @@ const card = el('div', 'content-card' + (compact ? ' compact' : ''));
         renderOverview();
     });
 
+    // ===== MONTHLY BUDGET =====
     $('budgetInput').addEventListener('focus', (e) => e.target.select());
+
     $('budgetInput').addEventListener('change', (e) => {
         const value = parseFloat(String(e.target.value).replace(/,/g, ''));
+
         settings.budget[monthKey()] = isFinite(value) && value > 0 ? value : 0;
+
         e.target.value = money(settings.budget[monthKey()]);
+
         persist();
         renderOverview();
     });
-    $('budgetInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 
+    $('budgetInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') e.target.blur();
+    });
+
+    // ===== MANAGE GOALS =====
     function finishGoals() {
         const seen = new Set();
         const cleaned = [];
+
         draftGoals.forEach(g => {
             const name = g.name.trim();
+
             if (name && !seen.has(name.toLowerCase())) {
                 seen.add(name.toLowerCase());
                 cleaned.push({ orig: g.orig, name });
             }
         });
+
         if (cleaned.length) {
             cleaned.forEach(g => {
-                if (g.orig && g.orig !== g.name) items.forEach(i => { if (i.goal === g.orig) i.goal = g.name; });
+                if (g.orig && g.orig !== g.name) {
+                    items.forEach(i => {
+                        if (i.goal === g.orig) i.goal = g.name;
+                    });
+                }
             });
+
             settings.goals = cleaned.map(g => g.name);
             persist();
         }
+
         draftGoals = null;
     }
 
     $('manageGoalsBtn').addEventListener('click', () => {
-        if (draftGoals) finishGoals();
-        else draftGoals = goals().map(name => ({ orig: name, name }));
+        if (draftGoals) {
+            finishGoals();
+        } else {
+            draftGoals = goals().map(name => ({
+                orig: name,
+                name
+            }));
+        }
+
         renderAll();
     });
 
     $('addGoalBtn').addEventListener('click', () => {
         if (!draftGoals || draftGoals.length >= 8) return;
-        draftGoals.push({ orig: null, name: '' });
+
+        draftGoals.push({
+            orig: null,
+            name: ''
+        });
+
         renderOverview();
         refreshIcons();
+
         const inputs = $('goalList').querySelectorAll('input');
-        if (inputs.length) inputs[inputs.length - 1].focus();
+
+        if (inputs.length) {
+            inputs[inputs.length - 1].focus();
+        }
     });
 
     // ===== FEEDBACK & APPROVAL =====
-    // Notes are for the team. The client approves individual posts on their own page,
-    // so a month-level approval is only shown here if one was recorded earlier.
+    // Notes are for the team. The client approves the month
+    // from their own page after the calendar has been submitted.
+
     function renderFeedback() {
         const notes = settings.notes[monthKey()] || [];
         const list = $('noteList');
+
         list.innerHTML = '';
 
         notes.slice().reverse().forEach(note => {
             const row = el('div', 'note-item');
             const body = el('div');
+
             body.appendChild(el('div', 'note-text', note.text));
+
             const when = new Date(note.at).toLocaleString('en-US', {
-                month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit'
             });
-            body.appendChild(el('span', 'note-date', (note.by ? `${note.by} · ` : '') + when));
+
+            body.appendChild(
+                el(
+                    'span',
+                    'note-date',
+                    (note.by ? `${note.by} · ` : '') + when
+                )
+            );
+
             row.appendChild(body);
 
-            // People can delete their own notes. Older notes with no author can be removed by the team.
+            // People can delete their own notes.
+            // Older notes without an author can be removed by the team.
             if (note.byKey === myKey || !note.byKey) {
                 const del = el('button', 'goal-remove');
+
                 del.type = 'button';
                 del.setAttribute('aria-label', 'Delete note');
                 del.innerHTML = '<i data-lucide="trash-2"></i>';
+
                 del.addEventListener('click', () => {
-                    settings.notes[monthKey()] = notes.filter(n => n.id !== note.id);
+                    settings.notes[monthKey()] = notes.filter(
+                        n => n.id !== note.id
+                    );
+
                     persist();
                     renderFeedback();
                     refreshIcons();
                 });
+
                 row.appendChild(del);
             }
+
             list.appendChild(row);
         });
 
         const approval = settings.approval[monthKey()];
-$('approveIntro').textContent = 'The client approves the whole month from their own page, after you send it for review.';
+
+        $('approveIntro').textContent =
+            'The client approves the whole month from their own page, after you send it for review.';
+
         $('approveIntro').classList.toggle('hidden', !!approval);
         $('approveBtn').classList.toggle('hidden', !canApprove || !!approval);
         $('approvedBox').classList.toggle('hidden', !approval);
         $('revokeBtn').classList.toggle('hidden', !canApprove);
+
         if (approval) {
-            $('approvedText').textContent = `${approval.name}${approval.email ? ` (${approval.email})` : ''} on ` +
-                new Date(approval.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+            $('approvedText').textContent =
+                `${approval.name}${approval.email ? ` (${approval.email})` : ''} on ` +
+                new Date(approval.at).toLocaleDateString('en-US', {
+                    month: 'long',
+                    day: 'numeric',
+                    year: 'numeric'
+                });
         }
     }
 
+    // ===== ADD FEEDBACK =====
     $('addFeedbackBtn').addEventListener('click', () => {
         const box = $('feedbackText');
         const text = box.value.trim();
-        if (!text) { box.focus(); return; }
+
+        if (!text) {
+            box.focus();
+            return;
+        }
+
         const key = monthKey();
+
         settings.notes[key] = settings.notes[key] || [];
+
         settings.notes[key].push({
-            id: String(Date.now()), text, at: new Date().toISOString(),
-            by: me.name, byKey: myKey
+            id: String(Date.now()),
+            text,
+            at: new Date().toISOString(),
+            by: me.name,
+            byKey: myKey
         });
+
         if (!persist()) return;
 
-        // The PM's notes go to the client; an executive's go to the client and the PM.
-        const roles = me.role === 'pm' ? ['client'] : ['client', 'pm'];
-        const snippet = text.length > 90 ? text.slice(0, 90) + '…' : text;
-        tell(roles, 'New feedback', `${me.name} on ${monthLabel()}: “${snippet}”`, null, key);
+        // PM notes go to the client.
+        // Executive notes go to the client and PM.
+        const roles = me.role === 'pm'
+            ? ['client']
+            : ['client', 'pm'];
+
+        const snippet = text.length > 90
+            ? text.slice(0, 90) + '…'
+            : text;
+
+        tell(
+            roles,
+            'New feedback',
+            `${me.name} on ${monthLabel()}: “${snippet}”`,
+            null,
+            key
+        );
 
         box.value = '';
+
         renderFeedback();
         refreshIcons();
     });
 
     // ===== PRINT MONTH REPORT =====
-    // Builds a printable report in a hidden container; print CSS shows only this container.
+    // Builds a printable report in a hidden container.
+    // Print CSS shows only this container.
+
     const printRoot = el('div');
     printRoot.id = 'printReport';
     document.body.appendChild(printRoot);
 
-    // Counts items by one key (string) or several keys (array), biggest first.
+    // Counts items by one key or several keys.
     function tally(list, keyFn) {
         const t = {};
-        list.forEach(i => [].concat(keyFn(i)).forEach(k => { if (k) t[k] = (t[k] || 0) + 1; }));
-        return Object.entries(t).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+        list.forEach(i => {
+            [].concat(keyFn(i)).forEach(k => {
+                if (k) t[k] = (t[k] || 0) + 1;
+            });
+        });
+
+        return Object.entries(t).sort(
+            (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+        );
     }
 
     function breakdown(title, entries) {
         const box = el('div', 'pr-break');
+
         box.appendChild(el('h4', '', title));
+
         if (!entries.length) {
             box.appendChild(el('p', 'pr-muted', 'None'));
             return box;
         }
+
         entries.forEach(([name, count]) => {
             const row = el('div', 'pr-line');
-            row.append(el('span', '', name), el('b', '', count));
+
+            row.append(
+                el('span', '', name),
+                el('b', '', count)
+            );
+
             box.appendChild(row);
         });
+
         return box;
     }
 
     function readinessLabel(s) {
         if (s.ready) return 'Ready to review';
-        if (!s.hasCaption && !s.hasArt) return 'Needs caption & artwork or video';
-        return s.hasCaption ? 'Needs artwork or video' : 'Needs caption';
+
+        if (!s.hasCaption && !s.hasArt) {
+            return 'Needs caption & artwork or video';
+        }
+
+        return s.hasCaption
+            ? 'Needs artwork or video'
+            : 'Needs caption';
     }
 
     function buildReport() {
         printRoot.innerHTML = '';
 
         const key = monthKey();
+
         const month = items
             .filter(i => i.date.startsWith(key))
-            .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
+            .sort((a, b) =>
+                `${a.date} ${a.time || ''}`.localeCompare(
+                    `${b.date} ${b.time || ''}`
+                )
+            );
 
         const ready = month.filter(i => status(i).ready).length;
         const noCaption = month.filter(i => !status(i).hasCaption).length;
         const noArtwork = month.filter(i => !status(i).hasArt).length;
 
         const byDay = {};
-        month.forEach(i => { (byDay[i.date] = byDay[i.date] || []).push(i); });
+
+        month.forEach(i => {
+            (byDay[i.date] = byDay[i.date] || []).push(i);
+        });
+
         const dayKeys = Object.keys(byDay).sort();
 
-        // --- header ---
+        // ===== REPORT HEADER =====
         const head = el('header', 'pr-head');
+
         head.append(
             el('span', 'pr-eyebrow', `Content planner · ${client.name}`),
             el('h1', '', `${monthLabel()} content report`)
         );
+
         const theme = (settings.theme[key] || '').trim();
         const tagline = (settings.tagline[key] || '').trim();
-        if (theme) head.appendChild(el('p', 'pr-theme', `Campaign theme: ${theme}`));
-        if (tagline) head.appendChild(el('p', 'pr-theme', `Tagline: ${tagline}`));
+
+        if (theme) {
+            head.appendChild(
+                el('p', 'pr-theme', `Campaign theme: ${theme}`)
+            );
+        }
+
+        if (tagline) {
+            head.appendChild(
+                el('p', 'pr-theme', `Tagline: ${tagline}`)
+            );
+        }
+
         printRoot.appendChild(head);
 
-        // --- overall stats ---
+        // ===== OVERALL STATS =====
         printRoot.appendChild(el('h2', '', 'Overall stats'));
+
         const stats = el('div', 'pr-stats');
+
         [
             ['Posts', month.length],
             ['Days with posts', dayKeys.length],
@@ -1196,86 +1633,149 @@ $('approveIntro').textContent = 'The client approves the whole month from their 
             ['Artwork or video needed', noArtwork]
         ].forEach(([label, value]) => {
             const s = el('div', 'pr-stat');
-            s.append(el('strong', '', value), el('span', '', label));
+
+            s.append(
+                el('strong', '', value),
+                el('span', '', label)
+            );
+
             stats.appendChild(s);
         });
+
         printRoot.appendChild(stats);
 
-               const mApproval = loadApprovals()[key];
-        const allocated = month.reduce((sum, i) => sum + (Number(i.budget) || 0), 0);
+        // ===== BUDGET AND APPROVAL STATUS =====
+        const mApproval = loadApprovals()[key];
+
+        const allocated = month.reduce(
+            (sum, i) => sum + (Number(i.budget) || 0),
+            0
+        );
+
         const facts = el('p', 'pr-facts');
+
         facts.textContent =
             `Media budget: ${settings.currency}${money(settings.budget[key])}` +
-            (allocated ? ` (${settings.currency}${money(allocated)} allocated to posts)` : '') + '  ·  ' +
-            (mApproval && mApproval.status === 'approved'
-                ? `Calendar approved by the client on ${new Date(mApproval.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
-                : mApproval && mApproval.status === 'submitted'
-                    ? 'Calendar sent to the client for approval'
-                    : 'Calendar not yet sent to the client');
-        printRoot.appendChild(facts);
-        facts.textContent =
-            `Media budget: ${settings.currency}${money(settings.budget[key])}` +
-            (allocated ? ` (${settings.currency}${money(allocated)} allocated to posts)` : '') + '  ·  ' +
-            (approval
-                ? `Approved by ${approval.name} on ${new Date(approval.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
-                : `${approvedPosts} of ${month.length} post${month.length === 1 ? '' : 's'} approved by the client`);
+            (allocated
+                ? ` (${settings.currency}${money(allocated)} allocated to posts)`
+                : '') +
+            '  ·  ' +
+            (
+                mApproval && mApproval.status === 'approved'
+                    ? `Calendar approved by the client on ${new Date(mApproval.at).toLocaleDateString('en-US', {
+                        month: 'long',
+                        day: 'numeric',
+                        year: 'numeric'
+                    })}`
+                    : mApproval && mApproval.status === 'submitted'
+                        ? 'Calendar sent to the client for approval'
+                        : 'Calendar not yet sent to the client'
+            );
+
         printRoot.appendChild(facts);
 
-        // --- summary ---
+        // ===== SUMMARY =====
         printRoot.appendChild(el('h2', '', 'Summary'));
+
         let summary;
+
         if (!month.length) {
             summary = `No content is planned for ${monthLabel()} yet.`;
         } else {
-            const busiest = dayKeys.reduce((best, d) => (byDay[d].length > byDay[best].length ? d : best), dayKeys[0]);
+            const busiest = dayKeys.reduce(
+                (best, d) =>
+                    byDay[d].length > byDay[best].length ? d : best,
+                dayKeys[0]
+            );
+
             const topChannel = tally(month, i => i.channels || [])[0];
+
             const parts = [
                 `${month.length} post${month.length === 1 ? ' is' : 's are'} planned across ${dayKeys.length} day${dayKeys.length === 1 ? '' : 's'} in ${monthLabel()}.`,
                 `${ready} ${ready === 1 ? 'is' : 'are'} ready for review; ${noCaption} still ${noCaption === 1 ? 'needs a caption' : 'need captions'} and ${noArtwork} ${noArtwork === 1 ? 'needs artwork or a video' : 'need artwork or a video'}.`,
                 `The busiest day is ${prettyDate(busiest)} with ${byDay[busiest].length} post${byDay[busiest].length === 1 ? '' : 's'}.`
             ];
-            if (topChannel) parts.push(`The most used channel is ${topChannel[0]} (${topChannel[1]} post${topChannel[1] === 1 ? '' : 's'}).`);
+
+            if (topChannel) {
+                parts.push(
+                    `The most used channel is ${topChannel[0]} (${topChannel[1]} post${topChannel[1] === 1 ? '' : 's'}).`
+                );
+            }
+
             summary = parts.join(' ');
         }
-        printRoot.appendChild(el('p', 'pr-summary', summary));
 
-        // --- breakdowns ---
+        printRoot.appendChild(
+            el('p', 'pr-summary', summary)
+        );
+
+        // ===== BREAKDOWNS =====
         const goalCounts = {};
-        goals().forEach(g => { goalCounts[g] = 0; });
-        month.forEach(i => { if (i.goal) goalCounts[i.goal] = (goalCounts[i.goal] || 0) + 1; });
+
+        goals().forEach(g => {
+            goalCounts[g] = 0;
+        });
+
+        month.forEach(i => {
+            if (i.goal) {
+                goalCounts[i.goal] = (goalCounts[i.goal] || 0) + 1;
+            }
+        });
 
         const readiness = [
             ['Ready to review', ready],
-            ['Needs caption only', month.filter(i => !status(i).hasCaption && status(i).hasArt).length],
-            ['Needs artwork or video only', month.filter(i => status(i).hasCaption && !status(i).hasArt).length],
-            ['Needs caption & artwork or video', month.filter(i => !status(i).hasCaption && !status(i).hasArt).length]
+            [
+                'Needs caption only',
+                month.filter(i => !status(i).hasCaption && status(i).hasArt).length
+            ],
+            [
+                'Needs artwork or video only',
+                month.filter(i => status(i).hasCaption && !status(i).hasArt).length
+            ],
+            [
+                'Needs caption & artwork or video',
+                month.filter(i => !status(i).hasCaption && !status(i).hasArt).length
+            ]
         ];
 
         const grid = el('div', 'pr-grid');
+
         grid.append(
             breakdown('Posts by channel', tally(month, i => i.channels || [])),
             breakdown('Posts by category', tally(month, i => i.category)),
             breakdown('Posts by business goal', Object.entries(goalCounts)),
             breakdown('Readiness', readiness)
         );
+
         printRoot.appendChild(grid);
 
-        // --- daily content ---
-        printRoot.appendChild(el('h2', 'pr-daily-title', 'Daily content'));
+        // ===== DAILY CONTENT =====
+        printRoot.appendChild(
+            el('h2', 'pr-daily-title', 'Daily content')
+        );
+
         if (!dayKeys.length) {
-            printRoot.appendChild(el('p', 'pr-muted', 'Nothing has been planned for this month.'));
+            printRoot.appendChild(
+                el('p', 'pr-muted', 'Nothing has been planned for this month.')
+            );
         }
 
         dayKeys.forEach(dateStr => {
             const list = byDay[dateStr];
             const d = new Date(`${dateStr}T00:00:00`);
-            const day = el('section', 'pr-day');
 
+            const day = el('section', 'pr-day');
             const dh = el('div', 'pr-day-head');
+
             dh.append(
-                el('h3', '', d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })),
+                el('h3', '', d.toLocaleDateString('en-US', {
+                    weekday: 'long',
+                    month: 'long',
+                    day: 'numeric'
+                })),
                 el('span', '', `${list.length} post${list.length === 1 ? '' : 's'}`)
             );
+
             day.appendChild(dh);
 
             list.forEach(it => {
@@ -1291,10 +1791,16 @@ $('approveIntro').textContent = 'The client approves the whole month from their 
 
                 const body = el('div', 'pr-post-body');
                 const top = el('div', 'pr-post-top');
+
                 top.append(
                     el('strong', '', it.title || 'Untitled content'),
-                    el('span', 'pr-badge' + (s.ready ? ' ok' : ''), readinessLabel(s))
+                    el(
+                        'span',
+                        'pr-badge' + (s.ready ? ' ok' : ''),
+                        readinessLabel(s)
+                    )
                 );
+
                 const meta = [
                     formatTime(it.time),
                     (it.channels || []).join(', ') || 'No channels',
@@ -1307,8 +1813,13 @@ $('approveIntro').textContent = 'The client approves the whole month from their 
                 body.append(
                     top,
                     el('p', 'pr-meta', meta),
-                    el('p', 'pr-caption' + (s.hasCaption ? '' : ' pr-muted'), s.hasCaption ? it.caption : 'No caption yet.')
+                    el(
+                        'p',
+                        'pr-caption' + (s.hasCaption ? '' : ' pr-muted'),
+                        s.hasCaption ? it.caption : 'No caption yet.'
+                    )
                 );
+
                 post.appendChild(body);
                 day.appendChild(post);
             });
@@ -1316,39 +1827,61 @@ $('approveIntro').textContent = 'The client approves the whole month from their 
             printRoot.appendChild(day);
         });
 
-        printRoot.appendChild(el('footer', 'pr-foot',
-            `Generated ${new Date().toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })} · OnePoint`));
+        // ===== REPORT FOOTER =====
+        printRoot.appendChild(
+            el(
+                'footer',
+                'pr-foot',
+                `Generated ${new Date().toLocaleString('en-US', {
+                    month: 'long',
+                    day: 'numeric',
+                    year: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit'
+                })} · OnePoint`
+            )
+        );
     }
 
+    // ===== PRINT REPORT =====
     function printReport() {
         buildReport();
 
-        // The page title becomes the suggested file name when saving as PDF.
         const prevTitle = document.title;
+
         document.title = `${client.name} - ${monthLabel()} content report`;
+
         const restore = () => {
             document.title = prevTitle;
             window.removeEventListener('afterprint', restore);
         };
+
         window.addEventListener('afterprint', restore);
 
-        // Wait for artwork thumbnails to decode so they show up in the print.
-        const imgs = [...printRoot.querySelectorAll('img')].map(img => (img.decode ? img.decode().catch(() => {}) : null));
+        // Wait for artwork thumbnails to decode before printing.
+        const imgs = [...printRoot.querySelectorAll('img')].map(img =>
+            img.decode ? img.decode().catch(() => {}) : null
+        );
+
         Promise.all(imgs).then(() => window.print());
     }
 
     $('printReportBtn').addEventListener('click', printReport);
 
-    // ===== INIT =====
+    // ===== INITIALIZE CALENDAR =====
     renderAll();
 
-    // Opened from the post page's "Edit content" button: jump to that post's month and open it
+    // If opened from the post page's Edit Content button,
+    // jump to that post's month and open it.
     const postParam = params.get('post');
     const target = postParam && items.find(i => i.id === postParam);
+
     if (target) {
         const d = new Date(`${target.date}T00:00:00`);
+
         viewYear = d.getFullYear();
         viewMonth = d.getMonth();
+
         renderAll();
         openModal(null, target);
     }
