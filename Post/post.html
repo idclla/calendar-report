@@ -1,0 +1,78 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnePoint | Post</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="post.css">
+</head>
+
+<body class="po-body">
+
+    <!-- Sidebar -->
+    <div id="sidebar-container"></div>
+
+    <!-- Top Right Actions -->
+    <div class="po-top-right">
+        <span id="notifMount"></span>
+
+        <details class="po-account" id="poAccount">
+            <summary aria-label="Account menu">
+                <span id="poInitials"></span>
+            </summary>
+
+            <div class="po-account-pop">
+                <div class="po-account-who">
+                    <b id="poName"></b>
+                    <span id="poRole"></span>
+                </div>
+                <button type="button" id="poSignOut">Sign out</button>
+            </div>
+        </details>
+    </div>
+
+    <main class="po-main">
+
+        <button type="button" class="po-back" id="poBack">
+            <span aria-hidden="true">‹</span> Back
+        </button>
+
+        <div class="po-grid">
+
+            <section class="po-left" id="poLeft" aria-label="Post details"></section>
+
+            <aside class="po-discussion" id="poRight" aria-label="Discussion">
+                <h2 id="poCount">Discussion</h2>
+
+                <div class="po-thread" id="poThread"></div>
+
+                <div class="po-compose">
+                    <textarea id="poText" rows="2" placeholder="Write a message..."></textarea>
+                    <button type="button" class="po-btn primary" id="poSend">Send</button>
+                </div>
+            </aside>
+
+        </div>
+    </main>
+
+    <div class="po-toast" id="poToast" role="status"></div>
+
+    <!-- Scripts -->
+    <script src="../accounts.js"></script>
+    <script src="../auth.js"></script>
+    <script src="../sidebar.js"></script>
+
+    <!-- Post notifications must be initialized after post.js -->
+    <script src="post.js"></script>
+    <script src="../notifications.js"></script>
+
+</body>
+</html>
+```

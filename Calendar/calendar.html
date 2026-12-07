@@ -24,19 +24,19 @@
                 <h1>Content calendar</h1>
             </div>
             <div class="cal-header-actions">
-    <span id="notifMount"></span>
-    <button class="btn-primary" id="openModalBtn" type="button">
-        <i data-lucide="plus"></i> Add content
-    </button>
-    <details class="cal-account" id="calAccount">
-        <summary aria-label="Account menu"><span id="calInitials"></span></summary>
-        <div class="cal-account-pop">
-            <div class="cal-account-who"><b id="calName"></b><span id="calRole"></span></div>
-            <button type="button" id="calPassword">Change password</button>
-            <button type="button" id="calSignOut">Sign out</button>
-        </div>
-    </details>
-</div>
+                <span id="notifMount"></span>
+                <button class="btn-primary" id="openModalBtn" type="button">
+                    <i data-lucide="plus"></i> Add content
+                </button>
+                <details class="cal-account" id="calAccount">
+                    <summary aria-label="Account menu"><span id="calInitials"></span></summary>
+                    <div class="cal-account-pop">
+                        <div class="cal-account-who"><b id="calName"></b><span id="calRole"></span></div>
+                        <button type="button" id="calPassword">Change password</button>
+                        <button type="button" id="calSignOut">Sign out</button>
+                    </div>
+                </details>
+            </div>
         </header>
 
         <!-- THEME + TAGLINE -->
@@ -56,8 +56,9 @@
             <span><strong id="statPosts">0</strong> posts</span>
             <span><strong id="statReady">0</strong> ready to review</span>
             <span><strong id="statCaptions">0</strong> captions needed</span>
-            <span><strong id="statArtworks">0</strong> artworks needed</span>
+            <span><strong id="statArtworks">0</strong> artwork or video needed</span>
         </section>
+                <div id="reviewBar"></div>
 
         <!-- CALENDAR CARD -->
         <section class="cal-card">
@@ -90,9 +91,9 @@
                 </div>
                 <select id="filterReadiness" aria-label="Filter by readiness">
                     <option value="">All readiness</option>
-                    <option value="ready">Ready to review</option>
+<option value="ready">Complete</option>
                     <option value="caption">Needs caption</option>
-                    <option value="artwork">Needs artwork</option>
+                    <option value="artwork">Needs artwork or video</option>
                 </select>
                 <select id="filterChannel" aria-label="Filter by channel">
                     <option value="">All channels</option>
@@ -117,7 +118,7 @@
                 <span class="hint"><i data-lucide="move"></i> Drag cards to move dates · Click to edit</span>
                 <div class="legend">
                     <span><b class="chip ok">C✓</b> Caption</span>
-                    <span><b class="chip ok">A✓</b> Artwork</span>
+                    <span><b class="chip ok">A✓</b> Artwork or video</span>
                     <span><b class="chip need">!</b> Needed</span>
                 </div>
             </div>
@@ -194,18 +195,18 @@
                     <div class="note-list" id="noteList"></div>
 
                     <div class="approve-block">
-    <h3>Happy with the plan?</h3>
-    <p class="fb-intro" id="approveIntro">Record your approval for this month’s calendar.</p>
-    <button type="button" class="btn-primary block" id="approveBtn"><i data-lucide="check"></i> Approve calendar</button>
-    <div class="approved-box hidden" id="approvedBox">
-        <i data-lucide="badge-check"></i>
-        <div>
-            <strong>Calendar approved</strong>
-            <span id="approvedText"></span>
-        </div>
-        <button type="button" class="link-btn" id="revokeBtn">Revoke</button>
-    </div>
-</div>
+                        <h3>Client approval</h3>
+                        <p class="fb-intro" id="approveIntro">Record your approval for this month’s calendar.</p>
+                        <button type="button" class="btn-primary block" id="approveBtn"><i data-lucide="check"></i> Approve calendar</button>
+                        <div class="approved-box hidden" id="approvedBox">
+                            <i data-lucide="badge-check"></i>
+                            <div>
+                                <strong>Calendar approved</strong>
+                                <span id="approvedText"></span>
+                            </div>
+                            <button type="button" class="link-btn" id="revokeBtn">Revoke</button>
+                        </div>
+                    </div>
 
                 </div>
             </div>
@@ -258,16 +259,24 @@
                         </div>
                     </div>
 
-                    <div class="field">
-                        <label>Social media channels <small id="channelCount">0 selected</small></label>
-                        <input type="text" id="channelSearch" placeholder="Find a channel...">
-                        <div class="channel-list" id="channelList"></div>
-
-                        <div class="add-channel">
-                            <input type="text" id="customChannel" placeholder="Another channel name" maxlength="30">
-                            <button type="button" class="btn-outline" id="addChannelBtn">Add channel</button>
+                    <div class="field channels-field">
+                        <div class="label-row">
+                            <label id="channelLabel">Channels</label>
+                            <small id="channelCount">0 selected</small>
                         </div>
-                        <p class="help">Choose from the list or add any other social platform you use.</p>
+                        <div class="channel-chips" id="channelList" role="group" aria-labelledby="channelLabel"></div>
+                    </div>
+
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="fBudget">Post budget <small>optional</small></label>
+                            <div class="money-input">
+                                <span id="fBudgetCur">AUD</span>
+                                <input type="text" id="fBudget" inputmode="decimal" placeholder="0">
+                            </div>
+                            <p class="help">Planned paid spend for this post.</p>
+                        </div>
+                        <div></div>
                     </div>
 
                     <div class="field">
@@ -296,12 +305,28 @@
                     <button type="button" class="btn-outline wide" id="uploadBtn"><i data-lucide="image"></i> <span id="uploadLabel">Upload artwork</span></button>
                     <button type="button" class="link-btn danger hidden" id="removeArtBtn"><i data-lucide="trash-2"></i> Remove artwork</button>
 
-                    <p class="help">PNG, JPG or WebP · up to 2 MB<br>Uploads stay in this browser.</p>
+                    <p class="help">PNG, JPG or WebP · up to 2 MB</p>
+
+                    <label class="plain-label video-label" for="fVideo">Or a video link</label>
+                    <div class="video-input-wrap">
+                        <input type="url" id="fVideo"
+                            placeholder="https://youtube.com/watch?v=...">
+                    </div>
+                    <p class="help">Add artwork, a video link, or both. One of the two is needed.</p>
 
                     <div class="note-box">
                         <i data-lucide="eye"></i>
-                        <span>Both a caption and artwork are needed for a post to be ready for review.</span>
+                        <span>A post is ready for review when it has a caption and either artwork or a video link.</span>
                     </div>
+
+                    <!-- LINK TO THE DISCUSSION PAGE (shown when editing an existing post) -->
+                    <a class="discuss-link hidden" id="discussLink" href="#">
+                        <span class="discuss-text">
+                            <strong>Discussion with the client</strong>
+                            <small id="discussMeta"></small>
+                        </span>
+                        <span class="review-badge" id="reviewBadge"></span>
+                    </a>
                 </div>
             </div>
 
@@ -319,6 +344,7 @@
 <script src="../auth.js"></script>
 <script src="../notifications.js"></script>
 <script src="../sidebar.js"></script>
+<script src="review-bar.js"></script>
 <script src="calendar.js"></script>
 </body>
 </html>

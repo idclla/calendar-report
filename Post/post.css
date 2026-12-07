@@ -1,0 +1,353 @@
+/* ===== POST PAGE (details on the left, discussion on the right) ===== */
+:root {
+    --red: #d4202c;
+    --red-dark: #a8161f;
+    --red-soft: #fdeced;
+    --ink: #1f1f1f;
+    --muted: #8b8b8b;
+    --line: #e8e8e8;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+button, textarea, input { font-family: inherit; }
+
+.po-body {
+    min-height: 100vh;
+    background: #fff;
+    color: var(--ink);
+    font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ----- top bar ----- */
+.po-top {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 12px 32px;
+    background: var(--red);
+}
+.po-brand img { display: block; height: 30px; width: auto; }
+.po-top-right { display: flex; align-items: center; gap: 10px; }
+
+.po-account { position: relative; }
+.po-account > summary {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--red-dark);
+    font-size: 12px;
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+.po-account > summary::-webkit-details-marker { display: none; }
+.po-account-pop {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 600;
+    min-width: 200px;
+    padding: 6px;
+    border: 1px solid #ececec;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .14);
+}
+.po-account-who { display: grid; padding: 8px 12px 10px; margin-bottom: 4px; border-bottom: 1px solid #f0f0f0; }
+.po-account-who b { font-size: 12px; font-weight: 600; }
+.po-account-who span { color: #959595; font-size: 10px; }
+.po-account-pop button {
+    display: block;
+    width: 100%;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: #2f2f2f;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+.po-account-pop button:hover { background: var(--red-soft); color: var(--red); }
+
+/* ----- layout ----- */
+.po-main { max-width: 1180px; margin: 0 auto; padding: 28px 32px 56px; }
+
+.po-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border: 1px solid #1f1f1f;
+    border-radius: 9px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.po-back:hover { background: #f6f6f6; }
+.po-back span { font-size: 18px; line-height: 1; }
+
+.po-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
+    gap: 32px;
+    align-items: start;
+    margin-top: 22px;
+}
+
+/* ----- post details (left) ----- */
+.po-left h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.6px; word-break: break-word; }
+.po-meta { margin: 6px 0 0; color: #555; font-size: 12px; }
+
+.po-badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; }
+.po-badge, .po-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.po-badge { border: 1px solid var(--fg-st); background: var(--bg-st); color: var(--fg-st); }
+.po-badge svg { width: 12px; height: 12px; }
+.po-chip { border: 1px solid #dedede; background: #fff; color: #1f1f1f; }
+
+.st-awaiting { --bg-st: #fdeced; --fg-st: #a8161f; }
+.st-revision { --bg-st: #fef3c7; --fg-st: #92400e; }
+.st-working { --bg-st: #ededed; --fg-st: #555555; }
+.st-scheduled { --bg-st: #dbeafe; --fg-st: #1d4ed8; }
+.st-done { --bg-st: #dcfce7; --fg-st: #166534; }
+
+.po-art { overflow: hidden; border-radius: 10px; background: #f0f0f0; }
+.po-art img { display: block; width: 100%; max-height: 520px; object-fit: cover; }
+.po-art-empty { display: grid; place-items: center; min-height: 240px; color: #8f8f8f; font-size: 13px; }
+
+.po-card { margin-top: 18px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.po-card h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.po-caption { font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+.po-caption em { color: var(--muted); }
+.po-card .po-btn { margin-top: 12px; }
+
+.po-details { display: grid; gap: 9px; margin: 0; font-size: 12px; }
+.po-details div { display: flex; justify-content: space-between; gap: 16px; }
+.po-details dt { color: var(--muted); }
+.po-details dd { margin: 0; font-weight: 500; text-align: right; word-break: break-word; }
+.po-details a { color: var(--red-dark); }
+
+.po-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.po-actions p { margin: 0; width: 100%; padding: 11px 14px; border-radius: 9px; font-size: 12px; line-height: 1.5; }
+.po-info { background: #f3f3f3; color: #555; }
+.po-ok { background: #dcfce7; color: #166534; font-weight: 500; }
+
+.po-revise { width: 100%; }
+.po-revise label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 500; }
+.po-revise-btns { display: flex; gap: 8px; margin-top: 8px; }
+.po-err { min-height: 16px; margin: 6px 0 0; color: var(--red-dark); font-size: 12px; }
+
+/* ----- buttons + inputs ----- */
+.po-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 38px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #fff;
+    color: #333;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+.po-btn:hover { background: #fafafa; border-color: #d0d0d0; }
+.po-btn.primary { border-color: var(--red); background: var(--red); color: #fff; }
+.po-btn.primary:hover { background: var(--red-dark); border-color: var(--red-dark); }
+.po-btn.ghost { border-color: transparent; background: transparent; color: #6b6b6b; text-decoration: underline; }
+
+.po-card textarea, .po-compose textarea {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #e6e6e6;
+    border-radius: 8px;
+    background: #fafafa;
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.5;
+    outline: none;
+    resize: vertical;
+}
+.po-card textarea:focus, .po-compose textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(212, 32, 44, .14); }
+
+/* ----- discussion (right) ----- */
+.po-discussion {
+    position: sticky;
+    top: 84px;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 116px);
+    min-height: 420px;
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #fff;
+}
+.po-discussion h2 { margin: 0 0 14px; font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+
+.po-thread {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+.po-empty { margin: 0; padding: 20px 8px; color: var(--muted); font-size: 12px; text-align: center; }
+
+.po-event { padding: 10px 14px; border: 1px solid #ececec; border-radius: 9px; background: #f4f4f4; color: #555; font-style: italic; }
+.po-event-head { display: block; font-size: 12px; }
+.po-event-head b { color: #444; }
+.po-event-head time { margin-left: 4px; color: #8b8b8b; font-size: 11px; }
+.po-event p { margin: 3px 0 0; font-size: 12px; line-height: 1.5; }
+
+.po-msg { max-width: 90%; padding: 10px 13px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 12px; line-height: 1.5; }
+.po-msg.mine { align-self: flex-end; border-color: #f0d4d6; background: #fff3f4; }
+.po-msg.revision { border-color: #f6d98a; background: #fffbeb; }
+.po-msg-by { display: block; margin-bottom: 3px; color: var(--muted); font-size: 10px; }
+.po-msg-tag { display: block; margin-bottom: 3px; color: #92400e; font-size: 11px; }
+.po-msg p { margin: 0; white-space: pre-wrap; word-break: break-word; }
+
+.po-compose { display: flex; gap: 8px; align-items: flex-end; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.po-compose textarea { flex: 1; min-height: 46px; }
+
+.po-notfound { padding: 40px 0; color: #555; font-size: 14px; }
+
+/* ----- toast ----- */
+.po-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 1000;
+    padding: 10px 18px;
+    border-radius: 9px;
+    background: #1c1c1e;
+    color: #fff;
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 16px);
+    transition: opacity .2s, transform .2s;
+}
+.po-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ----- small screens ----- */
+@media (max-width: 900px) {
+    .po-top { padding: 10px 16px; }
+    .po-main { padding: 20px 16px 48px; }
+    .po-grid { grid-template-columns: 1fr; }
+    .po-discussion { position: static; height: 520px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; }
+}
+
+/* ----- video link card (for posts that have a video instead of, or as well as, artwork) ----- */
+.po-video {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 120px;
+    margin-top: 14px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #1f1f1f;
+    color: #fff;
+    text-decoration: none;
+}
+.po-video img { display: block; width: 100%; max-height: 420px; object-fit: cover; opacity: .88; }
+.po-play {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: rgba(212, 32, 44, .92);
+    font-size: 20px;
+    line-height: 1;
+    padding-left: 3px;
+}
+.po-video-label {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 10px;
+    overflow: hidden;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .65);
+    white-space: nowrap;
+}
+.po-video:hover .po-play { background: var(--red); }
+/* ===== Post page: discussion matches the left column + inline edit form =====
+   Paste at the bottom of post.css. */
+
+/* The discussion box takes its height from the left column instead of making the row taller.
+   Long conversations scroll inside the box. */
+#poRight {
+    align-self: stretch;
+    contain: size;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+#poThread { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* On narrow screens the columns stack, so give the box its own height again */
+@media (max-width: 900px) {
+    #poRight { contain: none; min-height: 420px; }
+}
+
+/* Edit form */
+.po-edit h2 { margin: 0 0 12px; font-size: 15px; }
+.po-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.po-field:last-child { margin-bottom: 0; }
+.po-field label, .po-edit > label { font-size: 12px; color: #777; }
+.po-edit input[type="text"], .po-edit input[type="date"], .po-edit input[type="time"],
+.po-edit input[type="url"], .po-edit input[type="number"], .po-edit textarea {
+    width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit; font-size: 14px;
+    background: #fafafa; border: 1px solid #e5e5e5; border-radius: 10px; color: #222;
+}
+.po-edit textarea { resize: vertical; }
+.po-edit input:focus, .po-edit textarea:focus { outline: none; border-color: #dc1e2d; background: #fff; }
+.po-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.po-checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.po-check { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #e5e5e5; border-radius: 999px; font-size: 13px; color: #333; cursor: pointer; }
+.po-check input { accent-color: #dc1e2d; }
+.po-art-edit { margin-bottom: 12px; }
+.po-art-edit img { display: block; max-width: 100%; max-height: 320px; margin: 0 auto; border-radius: 10px; }
+.po-edit-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.po-actions .po-edit-btns { margin-bottom: 0; justify-content: flex-end; }
+label.po-btn { cursor: pointer; display: inline-flex; align-items: center; }
+@media (max-width: 600px) { .po-row2 { grid-template-columns: 1fr; } }

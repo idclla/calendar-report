@@ -1,0 +1,562 @@
+/* Client portal: overview dashboard, a view-only calendar with one approval per month,
+   and a discussion with the project manager on each post.
+   Clients can look at posts, approve the month, ask for changes and send messages. They can't edit content.
+   Reads the same saved calendar the project manager works in (one per client).
+   Navigation, account actions and logout live in sidebar.js. */
+document.addEventListener('DOMContentLoaded', () => {
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const pad = (n) => String(n).padStart(2, '0');
+
+    // ===== WHO IS HERE =====
+    const LOGIN_URL = '../login/login.html';
+
+    if (typeof Auth === 'undefined') {
+        document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif">auth.js is not loaded. Check the script paths in client.html.</p>';
+        return;
+    }
+    const me = Auth.requireRole(['client'], LOGIN_URL);
+    if (!me) return;
+
+    const clientId = me.id;
+    const myKey = 'client:' + me.id;
+    const STORAGE_KEY = 'onepoint-content-items:' + clientId;      // the calendar (shared with the project manager)
+    const SETTINGS_KEY = 'onepoint-content-settings:' + clientId;  // monthly theme and tagline
+    const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId; // one approval per month: { "2026-12": { status, note, at, by } }
+
+    // ===== STATUS =====
+    // Posts are not approved one by one. The client approves the whole month from the calendar page.
+    const ROLE_NAME = { pm: 'Project manager', exec: 'Executive', client: 'Client' };
+
+    function isReady(item) {
+        return !!(item.caption && item.caption.trim()) && !!(item.artwork || item.videoUrl);
+    }
+
+    // ===== STORAGE =====
+    function loadItems() {
+        try { const v = JSON.parse(localStorage.getItem(STORAGE_KEY)); return Array.isArray(v) ? v : []; }
+        catch (e) { return []; }
+    }
+    function loadSettings() {
+        try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; }
+        catch (e) { return {}; }
+    }
+    function loadApprovals() {
+        try { return JSON.parse(localStorage.getItem(APPROVAL_KEY)) || {}; }
+        catch (e) { return {}; }
+    }
+    function saveApproval(mk, data) {
+        const all = loadApprovals();
+        all[mk] = Object.assign({}, all[mk], data);
+        try { localStorage.setItem(APPROVAL_KEY, JSON.stringify(all)); return true; }
+        catch (e) { toast('Could not save. Browser storage is full.'); return false; }
+    }
+    // Always re-read the calendar just before changing one post, so nothing the project manager saved is overwritten.
+    function mutate(id, fn) {
+        const items = loadItems();
+        const item = items.find(i => i.id === id);
+        if (!item) return null;
+        fn(item);
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
+        catch (e) { toast('Could not save. Browser storage is full.'); return null; }
+        return item;
+    }
+
+    // ===== HELPERS =====
+    function toDateStr(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+    function dateOf(dateStr) { return new Date(`${dateStr}T00:00:00`); }
+    function prettyDate(dateStr) { return dateOf(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+    function longDate(dateStr) { return dateOf(dateStr).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }); }
+    function fmtTime(t) {
+        if (!t) return '';
+        const [h, m] = t.split(':').map(Number);
+        return `${((h + 11) % 12) + 1}:${pad(m)} ${h >= 12 ? 'PM' : 'AM'}`;
+    }
+    function fmtWhen(iso) {
+        return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+    function labelOf(item) { return `“${item.title || 'Untitled content'}” (${prettyDate(item.date)})`; }
+    function snippet(text) { return text.length > 90 ? text.slice(0, 90) + '…' : text; }
+
+    // empty | working | awaiting | approved
+    // 'awaiting' only after the project manager has sent the month for review.
+    function monthStatus(mk) {
+        const posts = loadItems().filter(i => (i.date || '').startsWith(mk));
+        if (!posts.length) return 'empty';
+        if (!posts.every(isReady)) return 'working';
+        const a = loadApprovals()[mk];
+        if (a && a.status === 'approved') return 'approved';
+        if (a && a.status === 'submitted') return 'awaiting';
+        return 'working';   // not sent by the project manager yet
+    }
+    // A post's calendar colour follows its month
+    function reviewState(item) {
+        if (!isReady(item)) return 'working';
+        const s = monthStatus(item.date.slice(0, 7));
+        if (s === 'approved') return item.date >= toDateStr(new Date()) ? 'scheduled' : 'done';
+        if (s === 'awaiting') return 'awaiting';
+        return 'working';
+    }
+
+    let toastTimer;
+    function toast(message) {
+        const t = $('clToast');
+        t.textContent = message;
+        t.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    // Tell the project manager and executives about something this client did.
+    function tell(title, message, dedupe, item) {
+        Auth.notify({
+            to: Auth.audience(clientId, ['pm', 'exec'], me),
+            clientId, month: item.date.slice(0, 7), postId: item.id,
+            title, message, dedupe
+        });
+    }
+    function tellMonth(title, message, dedupe, mk) {
+        Auth.notify({
+            to: Auth.audience(clientId, ['pm', 'exec'], me),
+            clientId, month: mk, title, message, dedupe
+        });
+    }
+
+    function newEntry(kind, text) {
+        return {
+            id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+            kind, text, at: new Date().toISOString(),
+            by: me.name, role: 'client', byKey: myKey
+        };
+    }
+
+    // ===== STATE =====
+    const now = new Date();
+    const params = new URLSearchParams(window.location.search);
+    let viewYear = now.getFullYear();
+    let viewMonth = now.getMonth();
+    let tab = 'overview';
+    let openId = null;             // the post window that is open
+
+    // ===== PAGE CHROME =====
+    // The sidebar owns the nav and logout. The top-right bar holds notifications (#notifMount) and the account menu.
+    $('clInitials').textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+    $('clName').textContent = me.name;
+    $('clSignOut').addEventListener('click', () => Auth.signOut(LOGIN_URL));
+    $('clPassword').addEventListener('click', () => { $('clAccount').open = false; openPasswordDialog(); });
+    document.addEventListener('click', (e) => {
+        const menu = $('clAccount');
+        if (menu.open && !menu.contains(e.target)) menu.open = false;
+    });
+
+    function setTab(name, updateUrl) {
+        tab = name;
+        $('viewOverview').hidden = name !== 'overview';
+        $('viewCalendar').hidden = name !== 'calendar';
+        if (updateUrl) history.replaceState(null, '', name === 'calendar' ? '#calendar' : window.location.pathname + window.location.search);
+        window.dispatchEvent(new CustomEvent('client:tab', { detail: name })); // sidebar listens to highlight the active item
+        refresh();
+    }
+
+    // Sidebar links point to "#overview" and "#calendar"
+    window.addEventListener('hashchange', () => {
+        setTab(window.location.hash === '#calendar' ? 'calendar' : 'overview', false);
+    });
+
+    // Hooks for sidebar.js
+    window.ClientPortal = {
+        setTab,
+        changePassword: () => openPasswordDialog(),
+        signOut: () => Auth.signOut(LOGIN_URL),
+        user: me
+    };
+
+    // ===== OVERVIEW =====
+    const BRANDS = {
+        facebook:  { bg: '#1877f2', glyph: 'f' },
+        instagram: { bg: 'linear-gradient(45deg,#f9a825,#e91e63,#7b1fa2)', glyph: '◎' },
+        linkedin:  { bg: '#0a66c2', glyph: 'in' },
+        tiktok:    { bg: '#000', glyph: '♪' },
+        twitter:   { bg: '#111', glyph: 'X' },
+        youtube:   { bg: '#ff0000', glyph: '▶' }
+    };
+    function brandOf(name) {
+        const k = String(name).toLowerCase();
+        const hit = Object.keys(BRANDS).find(b => k.includes(b));
+        return hit ? BRANDS[hit] : { bg: '#6b7280', glyph: String(name).charAt(0).toUpperCase() };
+    }
+    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    function whenLabel(iso) {
+        const d = new Date(iso), t = new Date();
+        const y = new Date(t); y.setDate(t.getDate() - 1);
+        if (d.toDateString() === t.toDateString()) return fmtTime(`${pad(d.getHours())}:${pad(d.getMinutes())}`);
+        if (d.toDateString() === y.toDateString()) return 'Yesterday';
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+
+    const ICON_DOC = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V8h4.5L13 3.5zM8 12h8v1.5H8V12zm0 3.5h8V17H8v-1.5z"/></svg>';
+    const ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>';
+    const ICON_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" stroke-linecap="round"/></svg>';
+    const ICON_CAL = `<svg viewBox="0 0 150 140" aria-hidden="true">
+        <ellipse cx="60" cy="75" rx="52" ry="55" fill="#fbe3e6"/>
+        <rect x="28" y="28" width="92" height="88" rx="10" fill="#fff" stroke="#e5e5e5" transform="rotate(-6 74 72)"/>
+        <path d="M28 38a10 10 0 0 1 10-10h72a10 10 0 0 1 10 10v14H28z" fill="#dc1e2d" transform="rotate(-6 74 72)"/>
+        <circle cx="96" cy="86" r="14" fill="#dc1e2d"/><path d="M89 86l5 5 9-10" stroke="#fff" stroke-width="3" fill="none"/>
+    </svg>`;
+
+    const PILLS = {
+        empty:    ['idle', 'Nothing planned yet'],
+        working:  ['info', 'Being prepared'],
+        awaiting: ['warn', 'Ready for review'],
+        approved: ['ok',   'Approved']
+    };
+
+    function renderOverview() {
+        const items = loadItems();
+        const todayStr = toDateStr(new Date());
+        const mk = todayStr.slice(0, 7);
+        const monthName = new Date().toLocaleDateString('en-US', { month: 'long' });
+        $('clSub').textContent = `Here’s your content update for ${monthName}.`;
+
+        // this month's plan
+        const month = items.filter(i => (i.date || '').startsWith(mk));
+        const pill = PILLS[monthStatus(mk)];
+
+        // posts per platform
+        const byChannel = {};
+        month.forEach(i => (i.channels || []).forEach(c => { byChannel[c] = (byChannel[c] || 0) + 1; }));
+        const channels = Object.entries(byChannel).sort((a, b) => b[1] - a[1]);
+
+        // coming up
+        const upcoming = items.filter(i => i.date >= todayStr)
+            .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))
+            .slice(0, 4);
+
+        // recent conversations (last real message on each post)
+        const convos = items.map(i => {
+            const msgs = (i.comments || []).filter(c => !c.kind || c.kind === 'comment' || c.kind === 'revision');
+            return { item: i, last: msgs[msgs.length - 1] };
+        }).filter(c => c.last)
+          .sort((a, b) => b.last.at.localeCompare(a.last.at))
+          .slice(0, 3);
+        const fresh = convos.filter(c => c.last.byKey !== myKey).length;
+
+        $('clDash').innerHTML = `
+        <div class="cl-dash-left">
+            <div class="cl-card cl-hero">
+                <div class="cl-hero-art">${ICON_CAL}</div>
+                <div class="cl-hero-body">
+                    <div class="cl-hero-top"><h2>Your ${esc(monthName)} Calendar</h2><span class="cl-d-pill ${pill[0]}">${pill[1]}</span></div>
+                    <div class="cl-hero-big">${month.length} <small>planned ${month.length === 1 ? 'post' : 'posts'}</small></div>
+                    <p>${month.length ? 'Your project manager has prepared your content for this month.' : 'Your project manager is still planning this month.'}</p>
+                    <button type="button" class="cl-cta" data-go="calendar">${monthStatus(mk) === 'awaiting' ? 'Review &amp; approve →' : 'View my calendar →'}</button>
+                </div>
+            </div>
+            <div class="cl-dash-tiles">
+                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_DOC}</span><div><b>${month.length}</b><span>Planned posts</span></div></div>
+                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_SHARE}</span><div><b>${channels.length}</b><span>Social platforms</span></div></div>
+            </div>
+        </div>
+
+        <div class="cl-card cl-glance">
+            <h2>Your content at a glance</h2>
+            <p class="cl-sub2">Where your content will be shared</p>
+            ${channels.length ? channels.map(([name, n]) => {
+                const b = brandOf(name);
+                return `<div class="cl-plat"><span class="cl-plat-ico" style="background:${b.bg}">${esc(b.glyph)}</span><span class="cl-plat-name">${esc(name)}</span><b>${plural(n, 'post')}</b></div>`;
+            }).join('') : '<p class="cl-d-empty">No platforms planned for this month yet.</p>'}
+        </div>
+
+        <div class="cl-dash-bottom">
+            <div class="cl-card">
+                <div class="cl-card-head"><h2>Coming up</h2><button type="button" class="cl-link" data-go="calendar">View calendar →</button></div>
+                ${upcoming.length ? upcoming.map(i => `
+                <button type="button" class="cl-d-row" data-post="${esc(i.id)}">
+                    <span class="cl-d-date"><b>${dateOf(i.date).getDate()}</b><small>${esc(dateOf(i.date).toLocaleDateString('en-US', { month: 'short' }).toUpperCase())}</small></span>
+                    <span class="cl-d-main"><span class="cl-d-title">${esc(i.title || 'Untitled content')}</span><span class="cl-d-sub">${esc((i.channels || []).join(' · ') || 'No channels')}</span></span>
+                    <span class="cl-d-tag">${esc(i.category || 'Post')}</span>
+                </button>`).join('') : '<p class="cl-d-empty">Nothing coming up.</p>'}
+            </div>
+
+            <div class="cl-card">
+                <div class="cl-card-head"><h2>Recent conversations</h2>${fresh ? `<span class="cl-new">${fresh} new</span>` : ''}</div>
+                ${convos.length ? convos.map(({ item, last }) => {
+                    const mine = last.byKey === myKey;
+                    const line = mine ? (last.kind === 'revision' ? 'You requested changes' : 'You sent a message')
+                        : (last.role === 'pm' ? 'Your project manager replied' : `${last.by} commented`);
+                    return `
+                <button type="button" class="cl-d-row" data-post="${esc(item.id)}">
+                    <span class="cl-d-chat">${ICON_CHAT}</span>
+                    <span class="cl-d-main"><span class="cl-d-title">${esc(item.title || 'Untitled content')}</span><span class="cl-d-sub">${esc(line)}</span></span>
+                    <span class="cl-d-when">${esc(whenLabel(last.at))}</span><span class="cl-d-chev">›</span>
+                </button>`;
+                }).join('') : '<p class="cl-d-empty">No conversations yet. Open a post to message your project manager.</p>'}
+            </div>
+        </div>`;
+    }
+
+    // ===== CALENDAR (view only) + MONTHLY APPROVAL =====
+    // The client only approves the month. Changes to a post are asked for in that post's discussion box.
+    function renderApproval() {
+        const mk = `${viewYear}-${pad(viewMonth + 1)}`;
+        const name = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long' });
+        const s = monthStatus(mk);
+        const a = loadApprovals()[mk] || {};
+        let html;
+
+        if (s === 'empty') {
+            html = `<p class="cl-info">Nothing is planned for ${esc(name)} yet.</p>`;
+        } else if (s === 'working') {
+            html = `<p class="cl-info">Your project manager is still preparing ${esc(name)}. You’ll be notified when the calendar is ready for your approval.</p>`;
+        } else if (s === 'approved') {
+            const when = a.at ? ` on ${new Date(a.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
+            html = `<p class="cl-ok">✓ You approved the ${esc(name)} calendar${esc(when)}.</p>
+                    <button type="button" class="cl-btn ghost" data-m-unapprove>Undo approval</button>`;
+        } else {
+            html = `<p class="cl-info">Look through the posts below. To ask for a change, open the post and write in its discussion box. When you’re happy with ${esc(name)}, approve the calendar.</p>
+                    <button type="button" class="cl-btn primary" data-m-approve>Approve ${esc(name)} calendar</button>`;
+        }
+        $('clApproval').className = 'cl-approval ' + s;
+        $('clApproval').innerHTML = html;
+    }
+
+    $('clApproval').addEventListener('click', (e) => {
+        const mk = `${viewYear}-${pad(viewMonth + 1)}`;
+        const name = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long' });
+
+        if (e.target.closest('[data-m-approve]')) {
+            if (!saveApproval(mk, { status: 'approved', at: new Date().toISOString(), by: me.name })) return;
+            tellMonth('Calendar approved', `${me.name} approved the ${name} calendar.`, `approval:${mk}`, mk);
+            toast('Calendar approved. Thank you!');
+        } else if (e.target.closest('[data-m-unapprove]')) {
+            if (!saveApproval(mk, { status: 'submitted', at: new Date().toISOString(), by: me.name })) return;
+            tellMonth('Approval removed', `${me.name} removed their approval of the ${name} calendar.`, `approval:${mk}`, mk);
+        } else {
+            return;
+        }
+        refresh();
+    });
+
+    function renderCalendar() {
+        renderApproval();
+        const items = loadItems();
+        const settings = loadSettings();
+        const mk = `${viewYear}-${pad(viewMonth + 1)}`;
+        const todayStr = toDateStr(new Date());
+
+        $('clMonth').textContent = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+        const theme = ((settings.theme || {})[mk] || '').trim();
+        const tagline = ((settings.tagline || {})[mk] || '').trim();
+        $('clThemeLine').textContent = [theme && `Theme: ${theme}`, tagline && `“${tagline}”`].filter(Boolean).join('  ·  ');
+
+        const first = new Date(viewYear, viewMonth, 1).getDay();
+        const days = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const total = Math.ceil((first + days) / 7) * 7;
+
+        let html = '';
+        for (let i = 0; i < total; i++) {
+            const d = new Date(viewYear, viewMonth, i - first + 1);
+            const ds = toDateStr(d);
+            const cls = ['cl-cell', d.getMonth() !== viewMonth ? 'muted' : '', ds === todayStr ? 'today' : ''].filter(Boolean).join(' ');
+            const pills = items.filter(it => it.date === ds)
+                .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
+                .map(it => `<button type="button" class="cl-pill st-${reviewState(it)}" data-post="${esc(it.id)}" title="${esc(it.title || 'Untitled content')}"><span>${esc(it.title || 'Untitled content')}</span></button>`)
+                .join('');
+            html += `<div class="${cls}"><span class="cl-num">${d.getDate()}</span><div class="cl-ev">${pills}</div></div>`;
+        }
+        $('clDays').innerHTML = html;
+    }
+
+    $('clPrev').addEventListener('click', () => { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } renderCalendar(); });
+    $('clNext').addEventListener('click', () => { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } renderCalendar(); });
+    $('clToday-btn').addEventListener('click', () => { viewYear = now.getFullYear(); viewMonth = now.getMonth(); renderCalendar(); });
+
+    // ===== POST WINDOW (details + discussion only) =====
+    const modal = $('postModal');
+
+    function openPost(id) {
+        openId = id;
+        modal.hidden = false;
+        document.body.style.overflow = 'hidden';
+        renderPost();
+    }
+    function closePost() {
+        openId = null;
+        modal.hidden = true;
+        modal.innerHTML = '';
+        document.body.style.overflow = '';
+    }
+
+    function threadHtml(item) {
+        const list = item.comments || [];
+        if (!list.length) return '<p class="cl-thread-empty">No messages yet. Ask your project manager a question or share your thoughts.</p>';
+        return list.map(c => {
+            if (c.kind && c.kind !== 'comment' && c.kind !== 'revision') {
+                return `<div class="cl-event">${esc(c.byKey === myKey ? 'You' : c.by)} ${esc(c.text)} · ${esc(fmtWhen(c.at))}</div>`;
+            }
+            const mine = c.byKey === myKey;
+            const who = mine ? 'You' : `${c.by}${ROLE_NAME[c.role] ? ' · ' + ROLE_NAME[c.role] : ''}`;
+            return `
+            <div class="cl-msg${mine ? ' mine' : ''}${c.kind === 'revision' ? ' revision' : ''}">
+                <span class="cl-msg-by">${esc(who)} · ${esc(fmtWhen(c.at))}</span>
+                ${c.kind === 'revision' ? '<strong class="cl-msg-tag">Requested changes</strong>' : ''}
+                <p>${esc(c.text)}</p>
+            </div>`;
+        }).join('');
+    }
+
+    function renderPost() {
+        const item = loadItems().find(i => i.id === openId);
+        if (!item) { closePost(); return; }
+
+        // keep anything half-typed when the window redraws
+        const draft = ($('cmText') || {}).value || '';
+
+        const title = item.title || 'Untitled content';
+        const channels = (item.channels || []).join(', ') || 'None';
+        modal.innerHTML = `
+        <div class="cl-sheet" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+            <div class="cl-sheet-head">
+                <div>
+                    <span class="cl-eyebrow">${esc(longDate(item.date))}${item.time ? ' · ' + esc(fmtTime(item.time)) : ''}</span>
+                    <h2 id="pmTitle">${esc(title)}</h2>
+                </div>
+                <button type="button" class="cl-x" data-close aria-label="Close">×</button>
+            </div>
+            <div class="cl-sheet-body">
+                <div class="cl-col-a">
+                    <div class="cl-art">${item.artwork
+                        ? `<img src="${esc(item.artwork)}" alt="Artwork for ${esc(title)}">`
+                        : '<div class="cl-art-empty">No artwork yet</div>'}</div>
+                    <dl class="cl-meta">
+                        <div><dt>Channels</dt><dd>${esc(channels)}</dd></div>
+                        <div><dt>Category</dt><dd>${esc(item.category || '—')}</dd></div>
+                        <div><dt>Goal</dt><dd>${esc(item.goal || '—')}</dd></div>
+                    </dl>
+                </div>
+                <div class="cl-col-b">
+                    <h3>Caption</h3>
+                    <div class="cl-caption">${item.caption && item.caption.trim() ? esc(item.caption) : '<em>No caption yet</em>'}</div>
+                    ${item.caption && item.caption.trim() ? '<button type="button" class="cl-btn cl-copy" data-copy>Copy caption</button>' : ''}
+
+                    <h3> Request revision</h3>
+                    <div class="cl-thread" id="thread">${threadHtml(item)}</div>
+                    <div class="cl-compose">
+                        <textarea id="cmText" rows="2" placeholder="Write a message..."></textarea>
+                        <button type="button" class="cl-btn primary" data-send>Send</button>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+
+        $('cmText').value = draft;
+        const thread = $('thread');
+        thread.scrollTop = thread.scrollHeight;
+    }
+
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal || e.target.closest('[data-close]')) { closePost(); return; }
+
+        const id = openId;
+        if (!id) return;
+
+        if (e.target.closest('[data-copy]')) {
+            const item = loadItems().find(i => i.id === id);
+            if (item && navigator.clipboard) navigator.clipboard.writeText(item.caption).then(() => toast('Caption copied.'), () => toast('Couldn’t copy the caption.'));
+        } else if (e.target.closest('[data-send]')) {
+            const box = $('cmText');
+            const text = box.value.trim();
+            if (!text) { box.focus(); return; }
+            const item = mutate(id, it => { (it.comments = it.comments || []).push(newEntry('comment', text)); });
+            if (!item) return;
+            tell('New message', `${me.name} on ${labelOf(item)}: “${snippet(text)}”`, null, item);
+            box.value = '';
+        } else {
+            return;
+        }
+        refresh();
+    });
+
+    // Ctrl/Cmd + Enter sends a message
+    modal.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'cmText') {
+            e.preventDefault();
+            modal.querySelector('[data-send]').click();
+        }
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openId) closePost(); });
+
+    // Any post button (a row on the overview, or a pill on the calendar) opens its window
+    document.addEventListener('click', (e) => {
+        const trigger = e.target.closest('[data-post]');
+        if (trigger && !modal.contains(trigger)) openPost(trigger.dataset.post);
+    });
+
+    // "View calendar" buttons on the overview
+    document.addEventListener('click', (e) => {
+        const go = e.target.closest('[data-go]');
+        if (go) setTab(go.dataset.go, true);
+    });
+
+    // ===== CHANGE PASSWORD =====
+    function openPasswordDialog() {
+        const overlay = document.createElement('div');
+        overlay.className = 'cl-backdrop';
+        overlay.innerHTML = `
+        <div class="cl-sheet small" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
+            <div class="cl-sheet-head">
+                <div><span class="cl-eyebrow">Account</span><h2 id="pwTitle">Change password</h2></div>
+                <button type="button" class="cl-x" data-x aria-label="Close">×</button>
+            </div>
+            <form id="pwForm" novalidate>
+                <div class="cl-sheet-body">
+                    <div class="cl-field"><label for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password"></div>
+                    <div class="cl-field"><label for="pwConfirm">Confirm new password</label><input id="pwConfirm" type="password" autocomplete="new-password"></div>
+                    <p class="cl-err" id="pwErr" role="alert"></p>
+                </div>
+                <div class="cl-sheet-foot">
+                    <button type="button" class="cl-btn" data-x>Cancel</button>
+                    <button type="submit" class="cl-btn primary">Save password</button>
+                </div>
+            </form>
+        </div>`;
+        document.body.appendChild(overlay);
+
+        const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+        const onKey = (e) => { if (e.key === 'Escape') close(); };
+        document.addEventListener('keydown', onKey);
+        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
+        overlay.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', close));
+        overlay.querySelector('#pwNew').focus();
+
+        overlay.querySelector('#pwForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const a = overlay.querySelector('#pwNew').value;
+            const b = overlay.querySelector('#pwConfirm').value;
+            const err = overlay.querySelector('#pwErr');
+            if (a.length < 8) { err.textContent = 'Use at least 8 characters.'; return; }
+            if (a !== b) { err.textContent = 'The passwords don’t match.'; return; }
+            if (!Auth.changePassword(a)) { err.textContent = 'Couldn’t update the password. Please sign in again.'; return; }
+            close();
+            toast('Password updated.');
+        });
+    }
+
+    // ===== REFRESH + INIT =====
+    function refresh() {
+        if (tab === 'overview') renderOverview(); else renderCalendar();
+        if (openId) renderPost();
+    }
+
+    // Update live when the project manager changes something in another tab
+    window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY || e.key === SETTINGS_KEY || e.key === APPROVAL_KEY) refresh();
+    });
+
+    // Opened from a notification (?post=ID), or straight to the calendar (#calendar)
+    const target = loadItems().find(i => i.id === params.get('post'));
+    if (target) { viewYear = dateOf(target.date).getFullYear(); viewMonth = dateOf(target.date).getMonth(); }
+    setTab(window.location.hash === '#calendar' ? 'calendar' : 'overview', false);
+    if (target) openPost(target.id);
+});

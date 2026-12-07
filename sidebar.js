@@ -1,5 +1,5 @@
 (function () {
-    // Get the project root from the location of sidebar.js.//
+    // Get the project root from the location of sidebar.js.
     const script = document.currentScript;
 
     if (!script || !script.src) {
@@ -71,10 +71,9 @@
                     ${icon(calendarIcon)}
                 </div>
 
-                <div class="brand-info">
-                    <h3>OnePoint</h3>
-                    <span>Calendar Report</span>
-                </div>
+               <div class="brand-info">
+    <img src="../img/Asset1.svg" alt="OnePoint" class="brand-logo">
+</div>
             </div>
 
             <div class="sidebar-content">
@@ -212,8 +211,23 @@
         const calendarLink = container.querySelector('[data-page="calendar"]');
 
         if (user && user.role === "client") {
-            // Clients only have their own calendar.
-            dashboardLink.remove();
+            // The client portal keeps its Overview / Calendar tabs on client.html itself.
+            const nav = container.querySelector(".nav-menu");
+            nav.innerHTML = `
+                <a href="#overview" class="nav-link" data-tab="overview">
+                    ${icon(dashboardIcon)}<span>Overview</span>
+                </a>
+                <a href="#calendar" class="nav-link" data-tab="calendar">
+                    ${icon(calendarIcon)}<span>Calendar</span>
+                </a>
+            `;
+
+            const setActiveTab = (name) => {
+                nav.querySelectorAll("[data-tab]").forEach(a =>
+                    a.classList.toggle("active", a.dataset.tab === name));
+            };
+            setActiveTab(location.hash === "#calendar" ? "calendar" : "overview");
+            window.addEventListener("client:tab", (e) => setActiveTab(e.detail));
         } else if (user) {
             // PMs and executives open a calendar from a client card on the dashboard,
             // so the Calendar link only shows while they are looking at one.

@@ -1,4 +1,4 @@
-/* Notification bell (shared by the calendar and dashboard pages).
+/* Notification bell (shared by the calendar, dashboard and client pages).
    Load after accounts.js and auth.js, then put <span id="notifMount"></span> where the bell should appear.
    It draws itself, injects its own styles, and does nothing for administrators or signed-out visitors. */
 (() => {
@@ -69,13 +69,22 @@
         const list = host.querySelector('.nf-list');
         const markAll = host.querySelector('.nf-all');
 
-        /* Where a notification takes you: that client's calendar, on the right month */
+        /* Where a notification takes you.
+           Clients: their client page, with the post open.
+           PMs and executives: that client's calendar, on the right month, with the post open. */
         function linkFor(n) {
-            const inCalendar = /\/calendar\//i.test(window.location.pathname);
-            const base = inCalendar ? 'calendar.html' : '../Calendar/calendar.html';
+            const path = window.location.pathname.toLowerCase();
+
+            if (me.role === 'client') {
+                const base = /\/clients?\//.test(path) ? 'client.html' : '../Client/client.html';
+                return base + (n.postId ? '?post=' + encodeURIComponent(n.postId) : '');
+            }
+
+            const base = /\/calendar\//.test(path) ? 'calendar.html' : '../Calendar/calendar.html';
             const q = [];
-            if (me.role !== 'client' && n.clientId) q.push('client=' + encodeURIComponent(n.clientId));
+            if (n.clientId) q.push('client=' + encodeURIComponent(n.clientId));
             if (n.month) q.push('month=' + encodeURIComponent(n.month));
+            if (n.postId) q.push('post=' + encodeURIComponent(n.postId));
             return base + (q.length ? '?' + q.join('&') : '');
         }
 

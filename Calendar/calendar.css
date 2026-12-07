@@ -1710,4 +1710,168 @@ html { scroll-behavior: smooth; }
     .pr-caption { margin: 0; font-size: 11px; white-space: pre-wrap; word-break: break-word; }
 
     .pr-foot { margin-top: 20px; padding-top: 8px; border-top: 1px solid #e0e0e0; color: #8b8b8b; font-size: 9px; text-align: center; }
+}/* Discussion with the client */
+.thread { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.thread-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 12px; }
+.review-badge { padding: 3px 9px; border-radius: 20px; background: var(--bg-st, #ededed); color: var(--fg-st, #555); font-size: 10px; font-weight: 600; white-space: nowrap; }
+.st-awaiting { --bg-st: #fdeced; --fg-st: #a8161f; }
+.st-revision { --bg-st: #fef3c7; --fg-st: #92400e; }
+.st-working { --bg-st: #ededed; --fg-st: #555; }
+.st-scheduled { --bg-st: #dbeafe; --fg-st: #1d4ed8; }
+.st-done { --bg-st: #dcfce7; --fg-st: #166534; }
+.thread-list { display: flex; flex-direction: column; gap: 8px; max-height: 200px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: #fcfcfc; overflow-y: auto; }
+.thread-empty { margin: 0; color: var(--muted); font-size: 11px; text-align: center; }
+.thread-msg { max-width: 90%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 12px; line-height: 1.5; }
+.thread-msg.mine { align-self: flex-end; border-color: #f0d4d6; background: #fff3f4; }
+.thread-msg.revision { border-color: #f6d98a; background: #fffbeb; }
+.thread-msg p { margin: 0; white-space: pre-wrap; word-break: break-word; }
+.thread-by { display: block; margin-bottom: 2px; color: var(--muted); font-size: 10px; }
+.thread-tag { display: block; margin-bottom: 2px; color: #92400e; font-size: 11px; }
+.thread-event { align-self: center; color: var(--muted); font-size: 10px; text-align: center; }
+.thread-compose { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; }
+.modal .thread-compose textarea { min-height: 56px; height: auto; flex: 1; }
+.thread-compose .btn-outline { height: 36px; padding: 0 14px; font-size: 12px; }
+/* POST BUDGET INPUT */
+.money-input {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid #e5e5e5;
+    border-radius: 8px;
+    background: #ffffff;
+    overflow: hidden;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
+
+/* CURRENCY LABEL */
+.money-input span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    min-width: 58px;
+    padding: 0 12px;
+    background: #fafafa;
+    border-right: 1px solid #eeeeee;
+    color: #777777;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+/* AMOUNT INPUT */
+.money-input input {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: #292929;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    outline: none;
+    box-shadow: none;
+}
+
+.money-input input::placeholder {
+    color: #b0b0b0;
+    font-weight: 400;
+}
+
+/* FOCUS STATE */
+.money-input:focus-within {
+    border-color: #d4202c;
+    box-shadow: 0 0 0 3px rgba(212, 32, 44, 0.09);
+}
+
+.money-input:focus-within span {
+    background: #fff5f5;
+    color: #c51e2b;
+}
+
+/* HOVER STATE */
+.money-input:hover:not(:focus-within) {
+    border-color: #cccccc;
+}
+#fVideo.invalid { border-color: #dc1e2d; }
+.channels-field .label-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.channels-field .label-row small { color: #777; font-size: 12px; }
+
+.channel-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.channel-chip {
+    border: 1px solid #d9d9d9;
+    background: #fff;
+    color: #333;
+    border-radius: 999px;
+    padding: 7px 16px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, color .15s;
+}
+.channel-chip:hover { border-color: #dc1e2d; }
+.channel-chip.on { background: #fde8ea; border-color: #dc1e2d; color: #dc1e2d; }
+.channel-chip.add { border-style: dashed; color: #666; }
+
+.channel-add-inline { display: inline-flex; align-items: center; gap: 6px; }
+.channel-add-inline input {
+    border: 1px solid #d9d9d9;
+    border-radius: 999px;
+    padding: 7px 14px;
+    font: inherit;
+    font-size: 13px;
+    width: 150px;
+    outline: none;
+}
+.channel-add-inline input:focus { border-color: #dc1e2d; }
+/* VIDEO URL INPUT */
+#fVideo {
+    display: block;
+    width: 100%;
+    height: 42px;
+    padding: 0 13px 0 38px;
+    border: 1px solid #e5e5e5;
+    border-radius: 8px;
+    background-color: #fff;
+    color: #333;
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
+}
+
+#fVideo::placeholder {
+    color: #aaa;
+    font-size: 11px;
+}
+
+#fVideo:focus {
+    border-color: #d4202c;
+    box-shadow: 0 0 0 3px rgba(212, 32, 44, 0.10);
+}
+
+/* VIDEO INPUT WRAPPER */
+.video-input-wrap {
+    position: relative;
+}
+
+.video-input-wrap::before {
+    content: "▶";
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #d4202c;
+    font-size: 12px;
+    pointer-events: none;
+}
+.discuss-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: inherit; text-decoration: none; transition: border-color .15s, background-color .15s; }
+.discuss-link:hover { border-color: #e5b6ba; background: #fff8f8; }
+.discuss-text strong { display: block; font-size: 12px; }
+.discuss-text small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }

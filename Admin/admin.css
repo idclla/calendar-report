@@ -146,7 +146,6 @@
 }
 
 .ad-chevron {
-    margin-left: 3px;
     color: #8b909a;
     font-size: 17px;
     transition: transform 0.2s ease;
@@ -276,7 +275,6 @@
 
 .ad-eyebrow {
     display: inline-block;
-    margin-bottom: 9px;
     color: var(--ad-primary);
     font-size: 10px;
     font-weight: 700;
