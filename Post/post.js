@@ -152,7 +152,7 @@ document.addEventListener('DOMContentLoaded', () => {
     })();
 
     // ===== PAGE CHROME =====
-    $('poInitials').textContent =
+    $('poInitials').textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
     $('poName').textContent = me.name;
     $('poRole').textContent = ROLE_LABEL[me.role] || '';
     $('poSignOut').addEventListener('click', () => Auth.signOut(LOGIN_URL));
