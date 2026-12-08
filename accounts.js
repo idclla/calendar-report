@@ -1,3 +1,5 @@
+/* accounts.js */
+
 /* Built-in logins. Loaded by login.html before auth.js.
    Admin accounts exist only here: they can't be created, edited or deleted from the app.
    Project managers, executives and clients are created from the Admin page. */

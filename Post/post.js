@@ -12,7 +12,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const ROLE_LABEL = { pm: 'Project manager', exec: 'Executive', client: 'Client' };
 
     // Suggestions for the edit form. Anything already used in this client's calendar is added automatically.
-    // If your calendar has fixed lists, put them here.
     const DEFAULT_CHANNELS = ['Facebook', 'Instagram', 'LinkedIn', 'TikTok', 'YouTube', 'X'];
     const DEFAULT_CATEGORIES = ['Campaign', 'Promotion', 'Product update', 'Announcement', 'Engagement'];
     const DEFAULT_GOALS = ['Website visits', 'Brand awareness', 'Engagement', 'Leads', 'Sales'];
@@ -40,6 +39,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const myKey = `${me.role}:${me.id}`;
     const STORAGE_KEY = 'onepoint-content-items:' + clientId;   // the client's calendar
     const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId; // one approval per month
+    const SEEN_KEY = 'onepoint-chat-seen:' + clientId + ':' + myKey; // last message this person has read, per post
+
+    function getSeen() {
+        try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch (e) { return {}; }
+    }
+    function atBottom(t) { return t.scrollHeight - t.scrollTop - t.clientHeight < 8; }
+
+    // Marks the discussion as read, but only when the chat is scrolled to the bottom and the tab is visible.
+    function checkSeen() {
+        if (document.visibilityState !== 'visible') return;
+        const thread = $('poThread');
+        if (!thread || !atBottom(thread)) return;
+        const item = loadItems().find(i => i.id === postId);
+        if (!item) return;
+        const last = (item.comments || []).filter(c => c.byKey !== myKey).map(c => c.at).sort().pop();
+        if (!last) return;
+        const seen = getSeen();
+        if ((seen[item.id] || '') >= last) return;
+        seen[item.id] = last;
+        try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) { }
+    }
 
     // ===== STATUS (same rules as the calendar and the client page) =====
     const STATE_LABEL = {
@@ -101,9 +121,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Who hears about what you do here: the client writes to their PM and the executives;
-    // a PM writes to the client; an executive writes to the client and the PM.
+    // a PM writes to the client and the executives; an executive writes to the client and the PM.
     function audienceRoles() {
-        return isClient ? ['pm', 'exec'] : me.role === 'exec' ? ['client', 'pm'] : ['client'];
+        return isClient ? ['pm', 'exec']
+            : me.role === 'exec' ? ['client', 'pm']
+            : ['client', 'exec'];
     }
     function tell(title, message, dedupe, item) {
         Auth.notify({
@@ -121,7 +143,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ===== PAGE CHROME =====
-    $('poInitials').textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+        // ===== STICKY BACK BUTTON =====
+    (function stickyBack() {
+        const s = document.createElement('style');
+        s.textContent = `
+.po-back{position:sticky;top:12px;z-index:60;align-self:flex-start;width:fit-content;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08)}`;
+        document.head.appendChild(s);
+    })();
+
+    // ===== PAGE CHROME =====
+    $('poInitials').textContent =
     $('poName').textContent = me.name;
     $('poRole').textContent = ROLE_LABEL[me.role] || '';
     $('poSignOut').addEventListener('click', () => Auth.signOut(LOGIN_URL));
@@ -358,28 +389,46 @@ document.addEventListener('DOMContentLoaded', () => {
         const mine = c.byKey === myKey;
         if (c.kind && c.kind !== 'comment' && c.kind !== 'revision') {
             return `
-            <div class="po-event">
+            <div class="po-event" data-at="${esc(c.at)}">
                 <span class="po-event-head"><b>Update</b> <time>${esc(fmtWhen(c.at))}</time></span>
                 <p>${esc(mine ? 'You' : c.by)} ${esc(c.text)}.</p>
             </div>`;
         }
         const who = mine ? 'You' : `${c.by}${ROLE_LABEL[c.role] ? ' · ' + ROLE_LABEL[c.role] : ''}`;
         return `
-        <div class="po-msg${mine ? ' mine' : ''}${c.kind === 'revision' ? ' revision' : ''}">
+        <div class="po-msg${mine ? ' mine' : ''}${c.kind === 'revision' ? ' revision' : ''}" data-at="${esc(c.at)}">
             <span class="po-msg-by">${esc(who)} · ${esc(fmtWhen(c.at))}</span>
             ${c.kind === 'revision' ? '<strong class="po-msg-tag">Requested changes</strong>' : ''}
             <p>${esc(c.text)}</p>
         </div>`;
     }
 
+    let firstRender = true;
+
     function renderRight(item) {
         const list = item.comments || [];
         $('poCount').textContent = `Discussion (${list.length})`;
         const thread = $('poThread');
+        const wasAtBottom = atBottom(thread);
+
         thread.innerHTML = list.length
             ? list.map(entryHtml).join('')
             : `<p class="po-empty">No messages yet. ${isClient ? 'Ask your project manager a question or share your thoughts.' : 'Start the conversation with the client.'}</p>`;
-        thread.scrollTop = thread.scrollHeight;
+
+        if (firstRender) {
+            firstRender = false;
+            // Opening the post: jump to the first message you haven't seen, otherwise to the bottom.
+            const seenAt = getSeen()[item.id] || '';
+            const firstNew = list.find(c => c.byKey !== myKey && c.at > seenAt);
+            const node = firstNew && thread.querySelector(`[data-at="${firstNew.at}"]`);
+            thread.scrollTop = node
+                ? Math.max(0, node.getBoundingClientRect().top - thread.getBoundingClientRect().top + thread.scrollTop - 8)
+                : thread.scrollHeight;
+        } else if (wasAtBottom) {
+            thread.scrollTop = thread.scrollHeight;
+        }
+
+        checkSeen();
     }
 
     // forceLeft redraws the left side even while the edit form is open (used when opening or leaving it)
@@ -435,6 +484,9 @@ document.addEventListener('DOMContentLoaded', () => {
         tell('New message', `${me.name} on ${labelOf(item)}: “${snippet(text)}”`, null, item);
         box.value = '';
         render();
+        const thread = $('poThread');
+        thread.scrollTop = thread.scrollHeight;
+        checkSeen();
     }
     $('poSend').addEventListener('click', sendMessage);
     $('poText').addEventListener('keydown', (e) => {
@@ -443,6 +495,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Updates live when the other person writes or acts in another tab
     window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY || e.key === APPROVAL_KEY) render(); });
+
+    // The chat counts as read once it is scrolled to the bottom
+    $('poThread').addEventListener('scroll', checkSeen);
+    document.addEventListener('visibilitychange', checkSeen);
 
     render();
 });

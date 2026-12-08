@@ -171,6 +171,35 @@ document.addEventListener('DOMContentLoaded', () => {
         return node;
     }
 
+    // ===== CHAT INDICATOR =====
+    const SEEN_KEY = 'onepoint-chat-seen:' + clientId + ':' + myKey;
+
+    (function addChatIndicatorStyles() {
+        const s = document.createElement('style');
+        s.textContent = `
+.chat-ind{position:relative;display:inline-grid;place-items:center;width:20px;height:20px;color:#d4202c}
+.chat-ind svg{width:16px;height:16px}
+.chat-ind::after{content:"";position:absolute;top:0;right:-1px;width:8px;height:8px;border-radius:50%;background:#d4202c;border:1.5px solid #fff}`;
+        document.head.appendChild(s);
+    })();
+
+    function unreadCount(item) {
+        let seen = {};
+        try { seen = JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch (e) { }
+        const last = seen[item.id] || '';
+        return (item.comments || []).filter(c => c.byKey !== myKey && c.at > last).length;
+    }
+
+    function chatIndicator(item) {
+        const n = unreadCount(item);
+        if (!n) return null;
+        const span = el('span', 'chat-ind');
+        span.title = n === 1 ? '1 new message' : `${n} new messages`;
+        span.setAttribute('aria-label', span.title);
+        span.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
+        return span;
+    }
+
     // ===== POST BUDGET + VIDEO LINK =====
     function cleanVideoUrl(raw) {
         let u = String(raw || '').trim();
@@ -375,6 +404,9 @@ document.addEventListener('DOMContentLoaded', () => {
         chips.appendChild(el('b', 'chip ' + (s.hasCaption ? 'ok' : 'need'), s.hasCaption ? 'C✓' : 'C'));
         chips.appendChild(el('b', 'chip ' + (s.hasArt ? 'ok' : 'need'), s.hasArt ? 'A✓' : 'A'));
 
+        const ind = chatIndicator(item);
+        if (ind) chips.prepend(ind);
+
         meta.append(left, chips);
         card.appendChild(meta);
 
@@ -555,6 +587,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const chips = el('div', 'chips');
             chips.appendChild(el('b', 'chip ' + (s.hasCaption ? 'ok' : 'need'), s.hasCaption ? 'C✓' : 'C'));
             chips.appendChild(el('b', 'chip ' + (s.hasArt ? 'ok' : 'need'), s.hasArt ? 'A✓' : 'A'));
+
+            const ind = chatIndicator(item);
+            if (ind) chips.prepend(ind);
 
             row.append(date, title, sub, chips);
             row.addEventListener('click', () => openModal(null, item));
@@ -839,7 +874,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-        // ===== ADD CUSTOM CHANNEL =====
+    // ===== ADD CUSTOM CHANNEL =====
     function addCustomChannel(raw) {
         const name = String(raw || '').trim();
         if (!name) return false;
@@ -1061,16 +1096,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const statusLabel = STATE_LABEL[st];
 
-        // Badge shows the number of messages.
-        $('reviewBadge').textContent = messageCount > 0 ? messageCount : '';
+        // Badge shows only NEW messages from other people. It disappears once the chat is read.
+        const newCount = unreadCount(item);
+        $('reviewBadge').textContent = newCount > 0 ? newCount : '';
+        $('reviewBadge').style.display = newCount > 0 ? '' : 'none';
         $('reviewBadge').className = 'review-badge st-' + st;
 
         // Tooltip and accessibility label.
-        discussLink.title = `Open discussion · ${messageLabel} · ${statusLabel}`;
+        discussLink.title = `Open discussion · ${messageLabel}${newCount ? ` (${newCount} new)` : ''} · ${statusLabel}`;
 
         discussLink.setAttribute(
             'aria-label',
-            `Open discussion. ${messageLabel}. ${statusLabel}.`
+            `Open discussion. ${messageLabel}${newCount ? ` (${newCount} new)` : ''} · ${statusLabel}.`
         );
 
         // Link to the discussion page for this exact post.
@@ -1078,9 +1115,18 @@ document.addEventListener('DOMContentLoaded', () => {
             `../Post/post.html?client=${clientId}&post=${encodeURIComponent(item.id)}`;
     }
 
+    // Coming back with the browser Back button: refresh the chat indicators.
+        window.addEventListener('pageshow', (e) => {
+        if (e.persisted) {
+            items = load(STORAGE_KEY, items);
+            renderAll();
+            if (modal.classList.contains('show')) renderDiscussLink();
+        }
+    });
+
     // Refresh content and discussion status when another tab changes storage.
     window.addEventListener('storage', (e) => {
-        if (e.key !== STORAGE_KEY && e.key !== APPROVAL_KEY) return;
+        if (e.key !== STORAGE_KEY && e.key !== APPROVAL_KEY && e.key !== SEEN_KEY) return;
 
         items = load(STORAGE_KEY, []);
 
@@ -1296,7 +1342,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-        // ===== CURRENCY SELECTOR =====
+    // ===== CURRENCY SELECTOR =====
     $('currencySelect').addEventListener('change', (e) => {
         settings.currency = e.target.value;
         persist();
@@ -1487,10 +1533,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!persist()) return;
 
-        // PM notes go to the client.
+        // PM notes go to the client and executives.
         // Executive notes go to the client and PM.
         const roles = me.role === 'pm'
-            ? ['client']
+            ? ['client', 'exec']
             : ['client', 'pm'];
 
         const snippet = text.length > 90

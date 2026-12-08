@@ -1,3 +1,5 @@
+/* auth.js */
+
 /* Shared sign-in + session helpers (Auth). Load after accounts.js.
    Uses the same data key and session shape as the original app, so everything stays compatible. */
 (() => {
@@ -129,7 +131,8 @@
 
     /* Who should hear about something on a client's calendar?
        roles: any of 'client', 'pm' (that client's PM), 'exec' (all executives). The person acting is left out. */
-    function audience(clientId, roles, actor) {
+        function audience(clientId, roles, actor) {
+        seed();   // make sure accounts.js executives exist in the saved data
         const d = load();
         const c = d.clients.find(x => x.id === clientId);
         const keys = [];
