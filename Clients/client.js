@@ -1,6 +1,6 @@
 /* Client portal: overview dashboard, a view-only calendar with one approval per month,
-   and a discussion with the project manager on each post.
-   Clients can look at posts, approve the month, ask for changes and send messages. They can't edit content.
+   and a revision request form on each post.
+   Clients can look at posts, approve the month and request changes. They can't edit content.
    Reads the same saved calendar the project manager works in (one per client).
    Navigation, account actions and logout live in sidebar.js. */
 document.addEventListener('DOMContentLoaded', () => {
@@ -23,11 +23,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const STORAGE_KEY = 'onepoint-content-items:' + clientId;      // the calendar (shared with the project manager)
     const SETTINGS_KEY = 'onepoint-content-settings:' + clientId;  // monthly theme and tagline
     const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId; // one approval per month: { "2026-12": { status, note, at, by } }
+    const MAX_REVISION = 500;                                      // characters allowed in a revision request
 
     // ===== STATUS =====
     // Posts are not approved one by one. The client approves the whole month from the calendar page.
-    const ROLE_NAME = { pm: 'Project manager', exec: 'Executive', client: 'Client' };
-
     function isReady(item) {
         return !!(item.caption && item.caption.trim()) && !!(item.artwork || item.videoUrl);
     }
@@ -122,6 +121,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Revision requests are saved as comments with kind 'revision', so the project manager's side keeps working.
     function newEntry(kind, text) {
         return {
             id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
@@ -129,6 +129,11 @@ document.addEventListener('DOMContentLoaded', () => {
             by: me.name, role: 'client', byKey: myKey
         };
     }
+
+    // One open revision request per post at a time: it stays open until the project manager marks it as revised
+    // or the client withdraws it. While it is open the client can add details to it, but not send a second one.
+    const isOpenRevision = (c) => c.kind === 'revision' && !c.resolvedAt && !c.withdrawnAt;
+    const openRevision = (item) => (item.comments || []).filter(isOpenRevision).pop();
 
     // ===== STATE =====
     const now = new Date();
@@ -197,6 +202,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const ICON_DOC = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V8h4.5L13 3.5zM8 12h8v1.5H8V12zm0 3.5h8V17H8v-1.5z"/></svg>';
     const ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>';
     const ICON_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" stroke-linecap="round"/></svg>';
+    const ICON_PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
     const ICON_CAL = `<svg viewBox="0 0 150 140" aria-hidden="true">
         <ellipse cx="60" cy="75" rx="52" ry="55" fill="#fbe3e6"/>
         <rect x="28" y="28" width="92" height="88" rx="10" fill="#fff" stroke="#e5e5e5" transform="rotate(-6 74 72)"/>
@@ -232,7 +238,7 @@ document.addEventListener('DOMContentLoaded', () => {
             .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))
             .slice(0, 4);
 
-        // recent conversations (last real message on each post)
+        // recent requests (last real message on each post)
         const convos = items.map(i => {
             const msgs = (i.comments || []).filter(c => !c.kind || c.kind === 'comment' || c.kind === 'revision');
             return { item: i, last: msgs[msgs.length - 1] };
@@ -253,7 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
             </div>
             <div class="cl-dash-tiles">
-                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_DOC}</span><div><b>${month.length}</b><span>Planned posts</span></div></div>
+                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_DOC}</span><div><b>${month.length}</b><span>Planned contents</span></div></div>
                 <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_SHARE}</span><div><b>${channels.length}</b><span>Social platforms</span></div></div>
             </div>
         </div>
@@ -279,10 +285,10 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
 
             <div class="cl-card">
-                <div class="cl-card-head"><h2>Recent conversations</h2>${fresh ? `<span class="cl-new">${fresh} new</span>` : ''}</div>
+                <div class="cl-card-head"><h2>Recent requests</h2>${fresh ? `<span class="cl-new">${fresh} new</span>` : ''}</div>
                 ${convos.length ? convos.map(({ item, last }) => {
                     const mine = last.byKey === myKey;
-                    const line = mine ? (last.kind === 'revision' ? 'You requested changes' : 'You sent a message')
+                    const line = mine ? (last.kind === 'revision' ? (last.resolvedAt ? 'Revision completed' : last.withdrawnAt ? 'Request withdrawn' : 'Revision requested · awaiting update') : 'You sent a message')
                         : (last.role === 'pm' ? 'Your project manager replied' : `${last.by} commented`);
                     return `
                 <button type="button" class="cl-d-row" data-post="${esc(item.id)}">
@@ -290,13 +296,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     <span class="cl-d-main"><span class="cl-d-title">${esc(item.title || 'Untitled content')}</span><span class="cl-d-sub">${esc(line)}</span></span>
                     <span class="cl-d-when">${esc(whenLabel(last.at))}</span><span class="cl-d-chev">›</span>
                 </button>`;
-                }).join('') : '<p class="cl-d-empty">No conversations yet. Open a post to message your project manager.</p>'}
+                }).join('') : '<p class="cl-d-empty">No revision requests yet. Open a post if you want to request changes.</p>'}
             </div>
         </div>`;
     }
 
     // ===== CALENDAR (view only) + MONTHLY APPROVAL =====
-    // The client only approves the month. Changes to a post are asked for in that post's discussion box.
+    // The client only approves the month. Changes to a post are asked for with that post's revision request form.
     function renderApproval() {
         const mk = `${viewYear}-${pad(viewMonth + 1)}`;
         const name = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long' });
@@ -313,7 +319,7 @@ document.addEventListener('DOMContentLoaded', () => {
             html = `<p class="cl-ok">✓ You approved the ${esc(name)} calendar${esc(when)}.</p>
                     <button type="button" class="cl-btn ghost" data-m-unapprove>Undo approval</button>`;
         } else {
-            html = `<p class="cl-info">Look through the posts below. To ask for a change, open the post and write in its discussion box. When you’re happy with ${esc(name)}, approve the calendar.</p>
+            html = `<p class="cl-info">Look through the posts below. To ask for a change, open the post and submit a revision request. When you’re happy with ${esc(name)}, approve the calendar.</p>
                     <button type="button" class="cl-btn primary" data-m-approve>Approve ${esc(name)} calendar</button>`;
         }
         $('clApproval').className = 'cl-approval ' + s;
@@ -372,7 +378,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('clNext').addEventListener('click', () => { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } renderCalendar(); });
     $('clToday-btn').addEventListener('click', () => { viewYear = now.getFullYear(); viewMonth = now.getMonth(); renderCalendar(); });
 
-    // ===== POST WINDOW (details + discussion only) =====
+    // ===== POST WINDOW (details + revision request) =====
     const modal = $('postModal');
 
     function openPost(id) {
@@ -388,33 +394,71 @@ document.addEventListener('DOMContentLoaded', () => {
         document.body.style.overflow = '';
     }
 
-    function threadHtml(item) {
-        const list = item.comments || [];
-        if (!list.length) return '<p class="cl-thread-empty">No messages yet. Ask your project manager a question or share your thoughts.</p>';
-        return list.map(c => {
-            if (c.kind && c.kind !== 'comment' && c.kind !== 'revision') {
-                return `<div class="cl-event">${esc(c.byKey === myKey ? 'You' : c.by)} ${esc(c.text)} · ${esc(fmtWhen(c.at))}</div>`;
-            }
-            const mine = c.byKey === myKey;
-            const who = mine ? 'You' : `${c.by}${ROLE_NAME[c.role] ? ' · ' + ROLE_NAME[c.role] : ''}`;
-            return `
-            <div class="cl-msg${mine ? ' mine' : ''}${c.kind === 'revision' ? ' revision' : ''}">
-                <span class="cl-msg-by">${esc(who)} · ${esc(fmtWhen(c.at))}</span>
-                ${c.kind === 'revision' ? '<strong class="cl-msg-tag">Requested changes</strong>' : ''}
-                <p>${esc(c.text)}</p>
-            </div>`;
-        }).join('');
-    }
-
     function renderPost() {
         const item = loadItems().find(i => i.id === openId);
         if (!item) { closePost(); return; }
 
         // keep anything half-typed when the window redraws
         const draft = ($('cmText') || {}).value || '';
+        const addDraft = ($('cmAdd') || {}).value || '';
 
         const title = item.title || 'Untitled content';
         const channels = (item.channels || []).join(', ') || 'None';
+
+        // One open request per post. While it is open the client can add details or withdraw it.
+        const open = openRevision(item);
+        const myRevs = (item.comments || []).filter(c => c.kind === 'revision');
+        const lastRev = myRevs[myRevs.length - 1];
+        const revStatus = !lastRev ? ''
+            : lastRev.resolvedAt
+                ? `<p class="cl-rev-status done">✓ Marked as revised on ${esc(new Date(lastRev.resolvedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}. Have a look at the updated post.</p>`
+                : lastRev.withdrawnAt ? '<p class="cl-rev-status off">Your last request was withdrawn.</p>' : '';
+
+        const revSection = open ? `
+                    <section class="cl-rev">
+                        <div class="cl-rev-head">
+                            <span class="cl-rev-ico">${ICON_PENCIL}</span>
+                            <div>
+                                <h3>Revision requested</h3>
+                                <p>Your project manager has been notified. You can send a new request once this one is marked as revised.</p>
+                            </div>
+                        </div>
+                        <div class="cl-rev-open">
+                            <time>Sent ${esc(fmtWhen(open.at))}</time>
+                            <p>“${esc(open.text)}”</p>
+                            ${(open.additions || []).map(a => `<p class="cl-rev-more"><time>Added ${esc(fmtWhen(a.at))}</time>${esc(a.text)}</p>`).join('')}
+                        </div>
+                        <label for="cmAdd">Need to add something?</label>
+                        <div class="cl-rev-box">
+                            <textarea id="cmAdd" rows="3" maxlength="${MAX_REVISION}" placeholder="Add more details to your request..."></textarea>
+                            <span class="cl-rev-count" id="cmAddCount">0 / ${MAX_REVISION}</span>
+                        </div>
+                        <div class="cl-rev-actions">
+                            <button type="button" class="cl-btn ghost" data-withdraw>Withdraw request</button>
+                            <button type="button" class="cl-btn primary" data-add>Add details</button>
+                        </div>
+                    </section>` : `
+                    <section class="cl-rev">
+                        <div class="cl-rev-head">
+                            <span class="cl-rev-ico">${ICON_PENCIL}</span>
+                            <div>
+                                <h3>Request a Revision</h3>
+                                <p>Instead of opening a discussion, you can request changes directly for this post. Your Project Manager will be notified right away.</p>
+                            </div>
+                        </div>
+                        ${revStatus}
+                        <label for="cmText">What would you like to change?</label>
+                        <div class="cl-rev-box">
+                            <textarea id="cmText" rows="4" maxlength="${MAX_REVISION}" placeholder="e.g. Please use a different image, or update the date to 15 Dec."></textarea>
+                            <span class="cl-rev-count" id="cmCount">0 / ${MAX_REVISION}</span>
+                        </div>
+                        <p class="cl-rev-note"><span aria-hidden="true">ⓘ</span> Once submitted, your PM will review and update the content if needed.</p>
+                        <div class="cl-rev-actions">
+                            <button type="button" class="cl-btn" data-close>Cancel</button>
+                            <button type="button" class="cl-btn primary" data-send>Submit Revision Request</button>
+                        </div>
+                    </section>`;
+
         modal.innerHTML = `
         <div class="cl-sheet" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
             <div class="cl-sheet-head">
@@ -429,6 +473,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="cl-art">${item.artwork
                         ? `<img src="${esc(item.artwork)}" alt="Artwork for ${esc(title)}">`
                         : '<div class="cl-art-empty">No artwork yet</div>'}</div>
+                    <h3>Caption</h3>
+                    <div class="cl-caption">${item.caption && item.caption.trim() ? esc(item.caption) : '<em>No caption yet</em>'}</div>
+                    ${item.caption && item.caption.trim() ? '<button type="button" class="cl-btn cl-copy" data-copy>Copy caption</button>' : ''}
                     <dl class="cl-meta">
                         <div><dt>Channels</dt><dd>${esc(channels)}</dd></div>
                         <div><dt>Category</dt><dd>${esc(item.category || '—')}</dd></div>
@@ -436,23 +483,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     </dl>
                 </div>
                 <div class="cl-col-b">
-                    <h3>Caption</h3>
-                    <div class="cl-caption">${item.caption && item.caption.trim() ? esc(item.caption) : '<em>No caption yet</em>'}</div>
-                    ${item.caption && item.caption.trim() ? '<button type="button" class="cl-btn cl-copy" data-copy>Copy caption</button>' : ''}
-
-                    <h3> Request revision</h3>
-                    <div class="cl-thread" id="thread">${threadHtml(item)}</div>
-                    <div class="cl-compose">
-                        <textarea id="cmText" rows="2" placeholder="Write a message..."></textarea>
-                        <button type="button" class="cl-btn primary" data-send>Send</button>
-                    </div>
+                    ${revSection}
                 </div>
             </div>
         </div>`;
 
-        $('cmText').value = draft;
-        const thread = $('thread');
-        thread.scrollTop = thread.scrollHeight;
+        if ($('cmText')) { $('cmText').value = draft; $('cmCount').textContent = `${draft.length} / ${MAX_REVISION}`; }
+        if ($('cmAdd')) { $('cmAdd').value = addDraft; $('cmAddCount').textContent = `${addDraft.length} / ${MAX_REVISION}`; }
     }
 
     modal.addEventListener('click', (e) => {
@@ -468,21 +505,59 @@ document.addEventListener('DOMContentLoaded', () => {
             const box = $('cmText');
             const text = box.value.trim();
             if (!text) { box.focus(); return; }
-            const item = mutate(id, it => { (it.comments = it.comments || []).push(newEntry('comment', text)); });
+            let blocked = false;
+            const item = mutate(id, it => {
+                if (openRevision(it)) { blocked = true; return; }   // one open request per post
+                (it.comments = it.comments || []).push(newEntry('revision', text));
+            });
             if (!item) return;
-            tell('New message', `${me.name} on ${labelOf(item)}: “${snippet(text)}”`, null, item);
+            if (blocked) { toast('You already have an open request. Add your details to it instead.'); refresh(); return; }
+            tell('Revision requested', `${me.name} requested changes on ${labelOf(item)}: “${snippet(text)}”`, null, item);
             box.value = '';
+            toast('Revision request sent. Your project manager has been notified.');
+        } else if (e.target.closest('[data-add]')) {
+            const box = $('cmAdd');
+            const text = box.value.trim();
+            if (!text) { box.focus(); return; }
+            let added = false;
+            const item = mutate(id, it => {
+                const open = openRevision(it);
+                if (open) { (open.additions = open.additions || []).push({ text, at: new Date().toISOString() }); added = true; }
+            });
+            if (!item) return;
+            if (!added) { toast('That request was already marked as revised.'); refresh(); return; }
+            tell('Revision updated', `${me.name} added details to the revision request on ${labelOf(item)}: “${snippet(text)}”`, null, item);
+            box.value = '';
+            toast('Details added. Your project manager has been notified.');
+        } else if (e.target.closest('[data-withdraw]')) {
+            if (!confirm('Withdraw this revision request?')) return;
+            let withdrawn = false;
+            const item = mutate(id, it => {
+                const open = openRevision(it);
+                if (open) { open.withdrawnAt = new Date().toISOString(); withdrawn = true; }
+            });
+            if (!item) return;
+            if (!withdrawn) { toast('That request was already marked as revised.'); refresh(); return; }
+            tell('Revision withdrawn', `${me.name} withdrew the revision request on ${labelOf(item)}.`, null, item);
+            toast('Request withdrawn.');
         } else {
             return;
         }
         refresh();
     });
 
-    // Ctrl/Cmd + Enter sends a message
+    // Live character counter
+    modal.addEventListener('input', (e) => {
+        if (e.target.id === 'cmText') $('cmCount').textContent = `${e.target.value.length} / ${MAX_REVISION}`;
+        if (e.target.id === 'cmAdd') $('cmAddCount').textContent = `${e.target.value.length} / ${MAX_REVISION}`;
+    });
+
+    // Ctrl/Cmd + Enter submits the revision request
     modal.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'cmText') {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && (e.target.id === 'cmText' || e.target.id === 'cmAdd')) {
             e.preventDefault();
-            modal.querySelector('[data-send]').click();
+            const btn = modal.querySelector(e.target.id === 'cmAdd' ? '[data-add]' : '[data-send]');
+            if (btn) btn.click();
         }
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openId) closePost(); });

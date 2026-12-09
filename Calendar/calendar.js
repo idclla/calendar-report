@@ -171,6 +171,89 @@ document.addEventListener('DOMContentLoaded', () => {
         return node;
     }
 
+    // ===== CHANNEL ICONS + COPY CAPTION =====
+    const S = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+
+    const CHANNEL_ICONS = {
+        facebook: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>',
+        instagram: S + '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
+        linkedin: S + '<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>',
+        youtube: S + '<path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3z"/></svg>',
+        tiktok: S + '<path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"/></svg>',
+        threads: S + '<path d="M12 21c-5 0-8-3-8-9s3-9 8-9 7.5 3 7.8 6.5"/><path d="M17.5 12.5c-.4-2.6-2.2-4-5.2-4-3 0-5 1.9-5 5.5s2 5.5 5 5.5c2.6 0 4.2-1.2 4.2-3 0-2.2-2.3-2.8-4.2-2.8"/></svg>',
+        x: S + '<path d="M4 4l11.7 16H20L8.3 4z"/><path d="M4 20l6.8-6.8M13.2 10.8L20 4"/></svg>'
+    };
+
+    const CHANNEL_KEYS = { 'x (twitter)': 'x', 'twitter': 'x' };
+
+    const CHANNEL_COLORS = {
+        facebook: '#1877F2',
+        instagram: '#E4405F',
+        linkedin: '#0A66C2',
+        youtube: '#FF0000',
+        tiktok: '#111',
+        threads: '#111',
+        x: '#111'
+    };
+
+    const COPY_SVG = S + '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    const CHECK_SVG = S + '<path d="M20 6 9 17l-5-5"/></svg>';
+
+    (function addCardExtrasStyles() {
+        const s = document.createElement('style');
+        s.textContent = `
+.card-ch-icons{display:inline-flex;align-items:center;gap:5px;margin-left:6px;vertical-align:middle}
+.ch-icon{display:inline-grid;place-items:center;width:14px;height:14px}
+.ch-icon svg{width:14px;height:14px}
+.ch-icon.letter{border-radius:50%;background:#e5e5e5;color:#444;font:700 8px/1 sans-serif}
+.ch-more{font-size:10px;color:#777}
+.content-card{position:relative}
+.content-card .card-title{display:block;padding-right:62px}
+.card-status{position:absolute;top:6px;right:8px;display:flex;align-items:center;gap:4px}
+.card-copy{position:relative;display:inline-grid;place-items:center;flex-shrink:0;width:22px;height:22px;padding:0;border:0;border-radius:4px;background:transparent;color:#666;cursor:pointer}
+.card-copy svg{width:13px;height:13px}
+.card-copy:hover{background:#eee;color:#111}
+.card-copy.copied{color:#1a8f3c}
+.card-copy::after{content:attr(data-tip);position:absolute;right:100%;top:50%;transform:translateY(-50%);margin-right:6px;padding:3px 7px;border-radius:4px;background:#222;color:#fff;font:500 11px/1.2 sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s;z-index:5}
+.card-copy:hover::after,.card-copy:focus-visible::after,.card-copy.copied::after{opacity:1}
+.card-copy.copied::after{background:#1a8f3c}`;
+        document.head.appendChild(s);
+    })();
+
+    function channelIcon(name) {
+        const lower = String(name).toLowerCase();
+        const key = CHANNEL_KEYS[lower] || lower;
+        const span = el('span', 'ch-icon');
+
+        span.title = name;
+        span.setAttribute('aria-label', name);
+
+        if (CHANNEL_ICONS[key]) {
+            span.innerHTML = CHANNEL_ICONS[key];
+            span.style.color = CHANNEL_COLORS[key];
+        } else {
+            // Custom channels get a small letter badge.
+            span.classList.add('letter');
+            span.textContent = name.trim().charAt(0).toUpperCase();
+        }
+
+        return span;
+    }
+
+    async function copyText(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch (e) {
+            const t = document.createElement('textarea');
+            t.value = text;
+            t.style.cssText = 'position:fixed;opacity:0';
+            document.body.appendChild(t);
+            t.select();
+            document.execCommand('copy');
+            t.remove();
+        }
+    }
+
     // ===== CHAT INDICATOR =====
     const SEEN_KEY = 'onepoint-chat-seen:' + clientId + ':' + myKey;
 
@@ -393,25 +476,60 @@ document.addEventListener('DOMContentLoaded', () => {
         left.style.minWidth = '0';
         left.appendChild(el('span', 'card-time', formatTime(item.time)));
 
+        // Channel icons (up to 4, then +N). Hover shows the channel name.
         const ch = item.channels || [];
         if (ch.length) {
-            const chText = ch.length > 1 ? `${ch[0]} +${ch.length - 1}` : ch[0];
-            const chEl = el('span', 'card-channels', chText);
-            left.appendChild(chEl);
+            const wrap = el('span', 'card-ch-icons');
+            ch.slice(0, 4).forEach(name => wrap.appendChild(channelIcon(name)));
+            if (ch.length > 4) wrap.appendChild(el('span', 'ch-more', `+${ch.length - 4}`));
+            left.appendChild(wrap);
         }
 
-        const chips = el('div', 'chips');
+        // Caption / artwork status sits at the top right of the card.
+        const chips = el('div', 'chips card-status');
         chips.appendChild(el('b', 'chip ' + (s.hasCaption ? 'ok' : 'need'), s.hasCaption ? 'C✓' : 'C'));
         chips.appendChild(el('b', 'chip ' + (s.hasArt ? 'ok' : 'need'), s.hasArt ? 'A✓' : 'A'));
 
         const ind = chatIndicator(item);
         if (ind) chips.prepend(ind);
 
-        meta.append(left, chips);
-        card.appendChild(meta);
+        meta.appendChild(left);
+
+        // Copy caption without opening the post.
+        if (s.hasCaption) {
+            const copyBtn = el('button', 'card-copy');
+            copyBtn.type = 'button';
+            copyBtn.dataset.tip = 'Copy caption';
+            copyBtn.setAttribute('aria-label', 'Copy caption');
+            copyBtn.innerHTML = COPY_SVG;
+
+            let resetTimer = null;
+
+            copyBtn.addEventListener('click', async (e) => {
+                e.stopPropagation();   // don't open the post
+                await copyText(item.caption);
+
+                copyBtn.innerHTML = CHECK_SVG;
+                copyBtn.dataset.tip = 'Copied';
+                copyBtn.classList.add('copied');
+
+                clearTimeout(resetTimer);
+                resetTimer = setTimeout(() => {
+                    copyBtn.innerHTML = COPY_SVG;
+                    copyBtn.dataset.tip = 'Copy caption';
+                    copyBtn.classList.remove('copied');
+                }, 1400);
+            });
+
+            copyBtn.addEventListener('keydown', (e) => e.stopPropagation());
+            meta.appendChild(copyBtn);
+        }
+
+        card.append(chips, meta);
 
         card.addEventListener('click', () => openModal(null, item));
         card.addEventListener('keydown', (e) => {
+            if (e.target !== card) return;
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 openModal(null, item);
@@ -950,19 +1068,14 @@ document.addEventListener('DOMContentLoaded', () => {
         reader.readAsDataURL(file);
     });
 
-    // ===== COPY CAPTION =====
+    // ===== COPY CAPTION (inside the modal) =====
     $('copyCaptionBtn').addEventListener('click', async () => {
         const text = fCaption.value;
         if (!text.trim()) return;
 
         const btn = $('copyCaptionBtn');
 
-        try {
-            await navigator.clipboard.writeText(text);
-        } catch (e) {
-            fCaption.select();
-            document.execCommand('copy');
-        }
+        await copyText(text);
 
         const original = btn.innerHTML;
         btn.textContent = 'Copied!';
@@ -1116,7 +1229,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Coming back with the browser Back button: refresh the chat indicators.
-        window.addEventListener('pageshow', (e) => {
+    window.addEventListener('pageshow', (e) => {
         if (e.persisted) {
             items = load(STORAGE_KEY, items);
             renderAll();

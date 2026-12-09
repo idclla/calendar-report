@@ -43,21 +43,14 @@
             <span aria-hidden="true">‹</span> Back
         </button>
 
-        <div class="po-grid">
-
+        <div class="po-grid" id="poGrid">
+            <!-- Left: post details -->
             <section class="po-left" id="poLeft" aria-label="Post details"></section>
 
-            <aside class="po-discussion" id="poRight" aria-label="Discussion">
-                <h2 id="poCount">Discussion</h2>
-
-                <div class="po-thread" id="poThread"></div>
-
-                <div class="po-compose">
-                    <textarea id="poText" rows="2" placeholder="Write a message..."></textarea>
-                    <button type="button" class="po-btn primary" id="poSend">Send</button>
-                </div>
+            <!-- Right: revision request (shown only when the client has asked for changes) -->
+            <aside class="po-right" id="poRight" aria-label="Revision request">
+                <section class="po-revision" id="poRevision" hidden></section>
             </aside>
-
         </div>
     </main>
 

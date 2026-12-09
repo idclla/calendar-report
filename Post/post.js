@@ -1,6 +1,6 @@
-/* Post page: one post's details on the left, the discussion between the client and the team on the right.
-   Used by clients (view, approve, ask for changes, write) and by project managers and executives
-   (view, write, and edit the content right here on the page).
+/* Post page: one post's details, with the client's revision request shown at the top.
+   Used by clients (view, and see the status of their revision request) and by project managers and executives
+   (view, edit the content right here, and mark a revision request as revised, which notifies the client).
    Opened as post.html?post=ID (clients) or post.html?client=ID&post=ID (project managers, executives). */
 document.addEventListener('DOMContentLoaded', () => {
     const $ = (id) => document.getElementById(id);
@@ -36,30 +36,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
 
-    const myKey = `${me.role}:${me.id}`;
-    const STORAGE_KEY = 'onepoint-content-items:' + clientId;   // the client's calendar
+    const myKey = `${me.role}:${me.id}`;                           // this person, as stored on comments
+    const STORAGE_KEY = 'onepoint-content-items:' + clientId;      // the client's calendar
     const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId; // one approval per month
     const SEEN_KEY = 'onepoint-chat-seen:' + clientId + ':' + myKey; // last message this person has read, per post
-
-    function getSeen() {
-        try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch (e) { return {}; }
-    }
-    function atBottom(t) { return t.scrollHeight - t.scrollTop - t.clientHeight < 8; }
-
-    // Marks the discussion as read, but only when the chat is scrolled to the bottom and the tab is visible.
-    function checkSeen() {
-        if (document.visibilityState !== 'visible') return;
-        const thread = $('poThread');
-        if (!thread || !atBottom(thread)) return;
-        const item = loadItems().find(i => i.id === postId);
-        if (!item) return;
-        const last = (item.comments || []).filter(c => c.byKey !== myKey).map(c => c.at).sort().pop();
-        if (!last) return;
-        const seen = getSeen();
-        if ((seen[item.id] || '') >= last) return;
-        seen[item.id] = last;
-        try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) { }
-    }
 
     // ===== STATUS (same rules as the calendar and the client page) =====
     const STATE_LABEL = {
@@ -108,7 +88,6 @@ document.addEventListener('DOMContentLoaded', () => {
     function labelOf(item) {
         return `“${item.title || 'Untitled content'}” (${dateOf(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`;
     }
-    function snippet(text) { return text.length > 90 ? text.slice(0, 90) + '…' : text; }
     function safeLink(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
 
     let toastTimer;
@@ -120,30 +99,30 @@ document.addEventListener('DOMContentLoaded', () => {
         toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
     }
 
-    // Who hears about what you do here: the client writes to their PM and the executives;
-    // a PM writes to the client and the executives; an executive writes to the client and the PM.
-    function audienceRoles() {
-        return isClient ? ['pm', 'exec']
-            : me.role === 'exec' ? ['client', 'pm']
-            : ['client', 'exec'];
-    }
+    // Tell the client about something the team did on this post.
     function tell(title, message, dedupe, item) {
         Auth.notify({
-            to: Auth.audience(clientId, audienceRoles(), me),
+            to: Auth.audience(clientId, ['client'], me),
             clientId, month: item.date.slice(0, 7), postId: item.id,
             title, message, dedupe
         });
     }
-    function newEntry(kind, text) {
-        return {
-            id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-            kind, text, at: new Date().toISOString(),
-            by: me.name, role: me.role, byKey: myKey
-        };
+
+    // Opening the post counts as reading it: this clears the message badge on the calendar.
+    function getSeen() {
+        try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch (e) { return {}; }
+    }
+    function markSeen(item) {
+        if (document.visibilityState !== 'visible') return;
+        const last = (item.comments || []).filter(c => c.byKey !== myKey).map(c => c.at).sort().pop();
+        if (!last) return;
+        const seen = getSeen();
+        if ((seen[item.id] || '') >= last) return;
+        seen[item.id] = last;
+        try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) { }
     }
 
-    // ===== PAGE CHROME =====
-        // ===== STICKY BACK BUTTON =====
+    // ===== STICKY BACK BUTTON =====
     (function stickyBack() {
         const s = document.createElement('style');
         s.textContent = `
@@ -174,17 +153,97 @@ document.addEventListener('DOMContentLoaded', () => {
     const unreadHere = Auth.notificationsFor(me).filter(n => n.postId === postId && !n.read).map(n => n.id);
     if (unreadHere.length) Auth.markRead(me, unreadHere);
 
-    // ===== POST DETAILS (left) =====
+    // ===== REVISION REQUEST (top of the page) =====
+    // The client's request is saved on the post as a comment with kind 'revision'.
+    // "Mark as revised" stamps resolvedAt on the open requests and notifies the client.
+    const ICON_PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+    const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+
+    const revisionsOf = (item) => (item.comments || []).filter(c => c.kind === 'revision');
+    const pendingRevisions = (item) => revisionsOf(item).filter(c => !c.resolvedAt && !c.withdrawnAt);
+
+    function renderRevision(item) {
+        const box = $('poRevision');
+        const all = revisionsOf(item);
+        if (!all.length) { box.hidden = true; box.innerHTML = ''; $('poGrid').classList.add('no-side'); return; }
+
+        const pending = pendingRevisions(item);
+        const waiting = pending.length > 0;
+        const entries = all.slice().reverse();   // newest first
+
+        const sub = waiting
+            ? (isClient ? 'Your project manager has been notified.'
+                        : `${esc(pending[pending.length - 1].by || 'The client')} has requested changes to this content.`)
+            : 'No open revision requests.';
+
+        // keep the scroll position when the list redraws
+        const prev = box.querySelector('.po-rev-list');
+        const keepTop = prev ? prev.scrollTop : 0;
+
+        box.hidden = false;
+        $('poGrid').classList.remove('no-side');
+        box.className = 'po-revision ' + (waiting ? 'waiting' : 'done');
+        box.innerHTML = `
+            <div class="po-rev-top">
+                <span class="po-rev-ico">${waiting ? ICON_PENCIL : ICON_CHECK}</span>
+                <div>
+                    <h2>Revision History</h2>
+                    <p>${sub}</p>
+                </div>
+            </div>
+            <ol class="po-rev-list">
+                ${entries.map(r => `
+                <li class="po-rev-item ${r.resolvedAt ? 'done' : r.withdrawnAt ? 'withdrawn' : 'wait'}">
+                    <div class="po-rev-item-head">
+                        <span class="po-rev-who">${esc(r.byKey === myKey ? 'You' : (r.by || 'Client'))}</span>
+                        <time>${esc(fmtWhen(r.at))}</time>
+                    </div>
+                    <p class="po-rev-text">“${esc(r.text)}”</p>
+                    ${(r.additions || []).map(a => `<p class="po-rev-more"><time>Added ${esc(fmtWhen(a.at))}</time>${esc(a.text)}</p>`).join('')}
+                    <div class="po-rev-item-foot">
+                        <b class="po-rev-badge ${r.resolvedAt ? 'ok' : r.withdrawnAt ? 'off' : 'wait'}">${r.resolvedAt ? 'Revised' : r.withdrawnAt ? 'Withdrawn' : 'Awaiting Revision'}</b>
+                        ${r.resolvedAt ? `<span>by ${esc(r.resolvedBy || 'the team')} · ${esc(fmtWhen(r.resolvedAt))}</span>` : ''}
+                    </div>
+                </li>`).join('')}
+            </ol>
+            <div class="po-rev-foot">
+                <div class="po-rev-status">
+                    <span>Revision Status</span>
+                    <b class="po-rev-badge ${waiting ? 'wait' : 'ok'}">${waiting ? `${pending.length} awaiting` : 'Up to date'}</b>
+                </div>
+                ${waiting && !isClient ? `<button type="button" class="po-btn primary" data-mark-revised>${ICON_CHECK} Mark as Revised</button>` : ''}
+            </div>`;
+
+        box.querySelector('.po-rev-list').scrollTop = keepTop;
+    }
+
+    function markRevised() {
+        const at = new Date().toISOString();
+        let count = 0;
+        const item = mutate(it => {
+            pendingRevisions(it).forEach(c => { c.resolvedAt = at; c.resolvedBy = me.name; count++; });
+        });
+        if (!item || !count) return;
+
+        tell('Revision completed', `${me.name} updated ${labelOf(item)} based on your request.`, null, item);
+        toast('Marked as revised. The client has been notified.');
+        renderRevision(item);
+    }
+
+    // ===== POST DETAILS =====
     let editing = false;          // the edit form is showing (project manager / executive)
     let pendingArt;               // edit form artwork: undefined = unchanged, '' = removed, string = new image
 
     const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>';
 
-    // Only the project manager / executive has actions here. The client just reads and writes in the discussion.
+    // Only the project manager / executive has actions here. The client just reads.
     function actionsHtml(item, state) {
         const note = {
-            working: 'This post isn’t finished yet. Add a caption and artwork (or a video link). The client reviews the whole month once you send the calendar.',
-            awaiting: 'The calendar has been sent. The client approves the whole month, and asks for changes in the discussion.',
+            // 'working' covers two cases: the post is incomplete, or it is complete but the month hasn't been sent to the client yet
+            working: isReady(item)
+                ? `This post is complete. The client will see it for approval once you send the ${dateOf(item.date).toLocaleDateString('en-US', { month: 'long' })} calendar for review.`
+                : 'This post isn’t finished yet. Add a caption and artwork (or a video link). The client reviews the whole month once you send the calendar.',
+            awaiting: 'The calendar has been sent. The client approves the whole month, and asks for changes with a revision request on each post.',
             scheduled: 'The client approved this month’s calendar.',
             done: 'The client approved this month’s calendar.'
         }[state];
@@ -384,69 +443,21 @@ document.addEventListener('DOMContentLoaded', () => {
         render(true);
     }
 
-    // ===== DISCUSSION (right) =====
-    function entryHtml(c) {
-        const mine = c.byKey === myKey;
-        if (c.kind && c.kind !== 'comment' && c.kind !== 'revision') {
-            return `
-            <div class="po-event" data-at="${esc(c.at)}">
-                <span class="po-event-head"><b>Update</b> <time>${esc(fmtWhen(c.at))}</time></span>
-                <p>${esc(mine ? 'You' : c.by)} ${esc(c.text)}.</p>
-            </div>`;
-        }
-        const who = mine ? 'You' : `${c.by}${ROLE_LABEL[c.role] ? ' · ' + ROLE_LABEL[c.role] : ''}`;
-        return `
-        <div class="po-msg${mine ? ' mine' : ''}${c.kind === 'revision' ? ' revision' : ''}" data-at="${esc(c.at)}">
-            <span class="po-msg-by">${esc(who)} · ${esc(fmtWhen(c.at))}</span>
-            ${c.kind === 'revision' ? '<strong class="po-msg-tag">Requested changes</strong>' : ''}
-            <p>${esc(c.text)}</p>
-        </div>`;
-    }
-
-    let firstRender = true;
-
-    function renderRight(item) {
-        const list = item.comments || [];
-        $('poCount').textContent = `Discussion (${list.length})`;
-        const thread = $('poThread');
-        const wasAtBottom = atBottom(thread);
-
-        thread.innerHTML = list.length
-            ? list.map(entryHtml).join('')
-            : `<p class="po-empty">No messages yet. ${isClient ? 'Ask your project manager a question or share your thoughts.' : 'Start the conversation with the client.'}</p>`;
-
-        if (firstRender) {
-            firstRender = false;
-            // Opening the post: jump to the first message you haven't seen, otherwise to the bottom.
-            const seenAt = getSeen()[item.id] || '';
-            const firstNew = list.find(c => c.byKey !== myKey && c.at > seenAt);
-            const node = firstNew && thread.querySelector(`[data-at="${firstNew.at}"]`);
-            thread.scrollTop = node
-                ? Math.max(0, node.getBoundingClientRect().top - thread.getBoundingClientRect().top + thread.scrollTop - 8)
-                : thread.scrollHeight;
-        } else if (wasAtBottom) {
-            thread.scrollTop = thread.scrollHeight;
-        }
-
-        checkSeen();
-    }
-
     // forceLeft redraws the left side even while the edit form is open (used when opening or leaving it)
     function render(forceLeft) {
         const item = loadItems().find(i => i.id === postId);
         if (!item) {
+            $('poRevision').hidden = true;
+            $('poGrid').classList.add('no-side');
             $('poLeft').innerHTML = '<p class="po-notfound">This post could not be found. It may have been removed.</p>';
-            $('poRight').hidden = true;
             return;
         }
         document.title = `${item.title || 'Post'} | OnePoint`;
 
-        // keep anything half-typed when the page redraws
-        const draft = { msg: $('poText').value };
+        renderRevision(item);
+        markSeen(item);
         if (editing) { if (forceLeft === true) renderEdit(item); }   // never wipe the form the person is typing in
         else renderLeft(item);
-        renderRight(item);
-        $('poText').value = draft.msg;
     }
 
     // ===== ACTIONS =====
@@ -457,9 +468,11 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // project managers and executives: edit right here
+        // project managers and executives: mark the revision as done, or edit right here
         if (!isClient) {
-            if (e.target.closest('[data-edit]')) {
+            if (e.target.closest('[data-mark-revised]')) {
+                markRevised();
+            } else if (e.target.closest('[data-edit]')) {
                 editing = true; pendingArt = undefined; render(true);
                 window.scrollTo({ top: 0 });
             } else if (e.target.closest('[data-edit-cancel]')) {
@@ -470,35 +483,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 pendingArt = '';
                 $('poArtPreview').innerHTML = artPreview('');
             }
-            return;
         }
-
     });
 
-    function sendMessage() {
-        const box = $('poText');
-        const text = box.value.trim();
-        if (!text) { box.focus(); return; }
-        const item = mutate(it => { (it.comments = it.comments || []).push(newEntry('comment', text)); });
-        if (!item) return;
-        tell('New message', `${me.name} on ${labelOf(item)}: “${snippet(text)}”`, null, item);
-        box.value = '';
-        render();
-        const thread = $('poThread');
-        thread.scrollTop = thread.scrollHeight;
-        checkSeen();
-    }
-    $('poSend').addEventListener('click', sendMessage);
-    $('poText').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendMessage(); }
-    });
-
-    // Updates live when the other person writes or acts in another tab
+    // Updates live when the other person acts in another tab
     window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY || e.key === APPROVAL_KEY) render(); });
 
-    // The chat counts as read once it is scrolled to the bottom
-    $('poThread').addEventListener('scroll', checkSeen);
-    document.addEventListener('visibilitychange', checkSeen);
+    document.addEventListener('visibilitychange', () => {
+        const item = loadItems().find(i => i.id === postId);
+        if (item) markSeen(item);
+    });
 
     render();
 });

@@ -1,7 +1,6 @@
-
 /* =====================================================
    ONEPOINT — POST PAGE
-   Minimalist layout with sticky discussion panel
+   Revision request card on top, post details below
 ===================================================== */
 
 :root {
@@ -165,19 +164,243 @@ button, textarea, input {
     line-height: 1;
 }
 
-/* Two-column layout */
+/* Revision card on top, post details below */
 
+/* Left: post details. Right: revision request. */
 .po-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(320px, .9fr);
-    gap: 30px;
+    grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr);
+    gap: 28px;
     align-items: start;
     margin-top: 25px;
 }
 
+/* No revision request: the post details use the full width */
+.po-grid.no-side {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Right column: a tall history card that stays in view and scrolls inside */
+.po-right {
+    position: sticky;
+    top: 62px;                       /* sits just below the sticky Back button */
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 82px);
+}
+
+@media (max-width: 900px) {
+    .po-grid { grid-template-columns: 1fr; }
+    .po-right {
+        position: static;
+        height: auto;
+        order: -1;                   /* the history comes first on small screens */
+    }
+    .po-rev-list { max-height: 380px; }
+}
+
 /* =====================================================
-   LEFT CONTENT
-   Uses normal browser scrolling
+   REVISION HISTORY (right column)
+===================================================== */
+
+.po-revision {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: #fff;
+}
+
+.po-rev-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.po-rev-ico {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #fbe3e6;
+    color: #dc1e2d;
+}
+
+.po-revision.done .po-rev-ico {
+    background: #dcfce7;
+    color: #1f8f4a;
+}
+
+.po-rev-ico svg {
+    width: 22px;
+    height: 22px;
+}
+
+.po-rev-top h2 {
+    margin: 0 0 2px;
+    font-size: 17px;
+    font-weight: 700;
+    color: #0f1b3d;
+}
+
+.po-rev-top p {
+    margin: 0;
+    font-size: 12px;
+    color: #666;
+}
+
+/* The history: scrolls inside the card, newest first */
+.po-rev-list {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 16px 20px;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.po-rev-list::-webkit-scrollbar { width: 4px; }
+.po-rev-list::-webkit-scrollbar-thumb { border-radius: 10px; background: #ddd; }
+
+.po-rev-item {
+    padding: 14px;
+    border: 1px solid #f6d3d8;
+    border-radius: 12px;
+    background: #fdecee;
+}
+
+.po-rev-item.done {
+    border-color: #cfe9d6;
+    background: #eef9f1;
+}
+
+.po-rev-item-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: #8a90a6;
+}
+
+.po-rev-who {
+    font-weight: 600;
+    color: #333;
+}
+
+.po-rev-text {
+    margin: 8px 0 10px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #1f1f1f;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.po-rev-item-foot {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-size: 11px;
+    color: #666;
+}
+
+.po-rev-badge {
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.po-rev-badge.wait {
+    background: #fdeccd;
+    color: #d9780f;
+}
+
+/* Withdrawn requests stay in the history, greyed out */
+.po-rev-item.withdrawn {
+    border-color: #e3e3e3;
+    background: #f6f6f6;
+}
+
+.po-rev-item.withdrawn .po-rev-text {
+    color: #777;
+}
+
+.po-rev-badge.off {
+    background: #ececec;
+    color: #666;
+}
+
+/* Details the client added to an open request */
+.po-rev-more {
+    margin: 0 0 10px;
+    padding: 9px 12px;
+    border-left: 3px solid #e8a7ae;
+    border-radius: 0 8px 8px 0;
+    background: rgba(255, 255, 255, .6);
+    font-size: 13px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.po-rev-more time {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 11px;
+    color: #8a90a6;
+}
+
+.po-rev-badge.ok {
+    background: #dcfce7;
+    color: #166534;
+}
+
+/* Pinned at the bottom of the card */
+.po-rev-foot {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 20px;
+    border-top: 1px solid #f0f0f0;
+}
+
+.po-rev-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f1b3d;
+}
+
+.po-rev-foot .po-btn.primary {
+    gap: 8px;
+    width: 100%;
+    height: 40px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.po-rev-foot .po-btn.primary svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* =====================================================
+   POST DETAILS
 ===================================================== */
 
 .po-left {
@@ -274,7 +497,7 @@ button, textarea, input {
 .po-art img {
     display: block;
     width: 100%;
-    max-height: 560px;
+    max-height: 380px;
     object-fit: contain;
 }
 
@@ -371,29 +594,6 @@ button, textarea, input {
     color: #666;
 }
 
-.po-ok {
-    background: #dcfce7;
-    color: #166534;
-    font-weight: 500;
-}
-
-.po-revise {
-    width: 100%;
-}
-
-.po-revise label {
-    display: block;
-    margin-bottom: 6px;
-    font-size: 12px;
-    font-weight: 500;
-}
-
-.po-revise-btns {
-    display: flex;
-    gap: 8px;
-    margin-top: 8px;
-}
-
 .po-err {
     min-height: 16px;
     margin: 6px 0 0;
@@ -445,8 +645,7 @@ button, textarea, input {
     text-decoration: underline;
 }
 
-.po-card textarea,
-.po-compose textarea {
+.po-card textarea {
     display: block;
     width: 100%;
     padding: 11px 12px;
@@ -460,299 +659,10 @@ button, textarea, input {
     resize: vertical;
 }
 
-.po-card textarea:focus,
-.po-compose textarea:focus {
+.po-card textarea:focus {
     border-color: var(--red);
     background: #fff;
     box-shadow: 0 0 0 3px rgba(212,32,44,.08);
-}
-
-/* =================================
-   DISCUSSION PANEL
-================================= */
-
-.po-discussion {
-    position: fixed;
-    top: 90px;
-    bottom: 28px;
-    right: 35px;
-
-    width: 540px;
-    max-width: calc(100vw - 40px);
-
-    display: flex;
-    flex-direction: column;
-
-    background: #ffffff;
-    border: 1px solid #e9e9e9;
-    border-radius: 16px;
-
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.045);
-
-    overflow: hidden;
-    z-index: 100;
-}
-
-/* DISCUSSION HEADER */
-
-.po-discussion h2,
-.po-discussion h3 {
-    flex-shrink: 0;
-    padding: 20px 22px;
-    margin: 0;
-
-    font-size: 16px;
-    font-weight: 600;
-    color: #252525;
-
-    border-bottom: 1px solid #eeeeee;
-}
-
-/* MESSAGE THREAD */
-
-#poThread {
-    flex: 1;
-    min-height: 0;
-
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-
-    padding: 20px;
-
-    overflow-y: auto;
-    overflow-x: hidden;
-}
-
-/* MESSAGE INPUT AREA */
-
-.po-compose {
-    flex-shrink: 0;
-
-    display: flex;
-    align-items: flex-end;
-    gap: 12px;
-
-    padding: 18px 20px;
-
-    background: #ffffff;
-    border-top: 1px solid #eeeeee;
-}
-
-/* TEXT INPUT */
-
-#poText {
-    flex: 1;
-    min-width: 0;
-    min-height: 52px;
-    max-height: 110px;
-
-    padding: 14px;
-
-    border: 1px solid #e5e5e5;
-    border-radius: 10px;
-
-    font-family: inherit;
-    font-size: 13px;
-    line-height: 1.5;
-
-    resize: vertical;
-    outline: none;
-}
-
-#poText:focus {
-    border-color: #d51d32;
-}
-
-/* SEND BUTTON */
-
-#poSend {
-    flex-shrink: 0;
-
-    min-width: 68px;
-    height: 48px;
-
-    padding: 0 18px;
-
-    border: none;
-    border-radius: 10px;
-
-    background: #d51d32;
-    color: #ffffff;
-
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 500;
-
-    cursor: pointer;
-    transition: background 0.2s ease;
-}
-
-#poSend:hover {
-    background: #b8172a;
-}
-
-/* RESPONSIVE */
-
-@media (max-width: 1100px) {
-    .po-discussion {
-        width: 390px;
-        right: 20px;
-    }
-}
-
-@media (max-width: 768px) {
-    .po-discussion {
-        position: relative;
-        top: auto;
-        right: auto;
-        bottom: auto;
-
-        width: 100%;
-        max-width: 100%;
-        height: 650px;
-
-        margin-top: 24px;
-    }
-}
-
-.po-discussion h2 {
-    flex-shrink: 0;
-    margin: 0;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f0f0f0;
-    font-size: 14px;
-    font-weight: 600;
-}
-
-/* Conversation area */
-
-.po-thread {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 12px;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 16px 4px 16px 0;
-}
-
-.po-thread::-webkit-scrollbar {
-    width: 4px;
-}
-
-.po-thread::-webkit-scrollbar-thumb {
-    border-radius: 10px;
-    background: #ddd;
-}
-
-.po-empty {
-    margin: 0;
-    padding: 25px 8px;
-    color: var(--muted);
-    font-size: 11px;
-    line-height: 1.7;
-    text-align: center;
-}
-
-/* System updates */
-
-.po-event {
-    padding: 11px 13px;
-    border: 1px solid #eee;
-    border-radius: 9px;
-    background: #f8f8f8;
-    color: #666;
-    font-style: italic;
-}
-
-.po-event-head {
-    display: block;
-    font-size: 11px;
-}
-
-.po-event-head b {
-    color: #444;
-}
-
-.po-event-head time {
-    margin-left: 4px;
-    color: #999;
-    font-size: 10px;
-}
-
-.po-event p {
-    margin: 4px 0 0;
-    font-size: 11px;
-    line-height: 1.6;
-}
-
-/* Messages */
-
-.po-msg {
-    max-width: 90%;
-    padding: 11px 13px;
-    border: 1px solid #ededed;
-    border-radius: 10px;
-    background: #fafafa;
-    font-size: 11px;
-    line-height: 1.7;
-    overflow-wrap: anywhere;
-}
-
-.po-msg.mine {
-    align-self: flex-end;
-    border-color: #f2dadd;
-    background: #fff5f5;
-}
-
-.po-msg.revision {
-    border-color: #f6d98a;
-    background: #fffbeb;
-}
-
-.po-msg-by {
-    display: block;
-    margin-bottom: 5px;
-    color: #999;
-    font-size: 10px;
-}
-
-.po-msg-tag {
-    display: block;
-    margin-bottom: 5px;
-    color: #92400e;
-    font-size: 10px;
-}
-
-.po-msg p {
-    margin: 0;
-    white-space: pre-wrap;
-    word-break: break-word;
-}
-
-/* Message composer */
-
-.po-compose {
-    flex-shrink: 0;
-    display: flex;
-    gap: 9px;
-    align-items: flex-end;
-    margin-top: auto;
-    padding-top: 14px;
-    border-top: 1px solid #eee;
-}
-
-.po-compose textarea {
-    flex: 1;
-    min-height: 44px;
-    max-height: 120px;
-    resize: vertical;
-}
-
-.po-compose .po-btn {
-    flex-shrink: 0;
-    height: 42px;
 }
 
 /* =====================================================
@@ -957,29 +867,12 @@ label.po-btn {
     .po-main {
         width: calc(100% - 50px);
     }
-
-    .po-grid {
-        grid-template-columns: minmax(0, 1.4fr) minmax(290px, .9fr);
-        gap: 20px;
-    }
 }
 
 @media (max-width: 900px) {
     .po-main {
         width: 100%;
         padding: 22px 20px 45px;
-    }
-
-    .po-grid {
-        grid-template-columns: 1fr;
-        gap: 24px;
-    }
-
-    .po-discussion {
-        position: sticky;
-        top: 12px;
-        height: 520px;
-        min-height: 420px;
     }
 
     .po-top-right {
@@ -994,11 +887,6 @@ label.po-btn {
 
     .po-left h1 {
         font-size: 21px;
-    }
-
-    .po-discussion {
-        position: static;
-        height: 500px;
     }
 
     .po-row2 {

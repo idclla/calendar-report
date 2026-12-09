@@ -652,3 +652,85 @@ button, textarea, input { font-family: inherit; }
   .cl-approval { flex-direction: column; align-items: stretch; }
   .cl-approval .cl-btn.primary { width: 100%; }
 }
+.cl-rev {
+    background: #fdf1f3;
+    border: 1px solid #f6d9de;
+    border-radius: 16px;
+    padding: 20px;
+    margin-top: 18px;
+}
+.cl-rev-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+.cl-rev-ico {
+    flex: 0 0 52px; width: 52px; height: 52px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: #fbe3e6; color: #dc1e2d;
+}
+.cl-rev-ico svg { width: 24px; height: 24px; }
+.cl-rev-head h3 { margin: 0 0 4px; font-size: 18px; color: #0f1b3d; }
+.cl-rev-head p { margin: 0; font-size: 13px; line-height: 1.5; color: #5b6480; }
+.cl-rev label { display: block; font-weight: 600; font-size: 14px; color: #0f1b3d; margin-bottom: 8px; }
+.cl-rev-box { position: relative; }
+.cl-rev-box textarea {
+    width: 100%; box-sizing: border-box; resize: vertical;
+    min-height: 110px; padding: 14px 14px 30px;
+    border: 1px solid #eadde0; border-radius: 12px;
+    background: #fff; font: inherit; font-size: 14px;
+}
+.cl-rev-box textarea:focus { outline: 2px solid rgba(220, 30, 45, .25); border-color: #dc1e2d; }
+.cl-rev-count { position: absolute; right: 14px; bottom: 10px; font-size: 12px; color: #8a90a6; }
+.cl-rev-note {
+    margin: 14px 0; padding: 10px 14px; border-radius: 10px;
+    background: #ece9f3; color: #333a55; font-size: 13px;
+}
+.cl-rev-note span { color: #2f6fed; margin-right: 6px; }
+.cl-rev-actions { display: flex; justify-content: flex-end; gap: 10px; }
+/* Post window: content is the main area, revision request is the side panel */
+.cl-sheet { max-width: 1000px; }
+
+.cl-sheet-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+}
+
+/* Artwork: sized to the image, never a forced square */
+.cl-col-a .cl-art {
+    aspect-ratio: auto;
+    display: block;
+    background: #f4f4f5;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.cl-col-a .cl-art img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 50vh;       /* keeps caption and details in view */
+    object-fit: contain;    /* tall images are letterboxed, never cropped */
+}
+.cl-col-a .cl-art-empty { min-height: 200px; }
+
+/* Caption and details under the artwork */
+.cl-col-a h3 { margin: 18px 0 8px; font-size: 14px; }
+.cl-col-a .cl-meta { margin-top: 16px; }
+
+/* Revision panel stays visible while the left side scrolls */
+.cl-col-b { position: sticky; top: 0; }
+.cl-col-b .cl-rev { margin-top: 0; }
+
+/* Stack on small screens */
+@media (max-width: 800px) {
+    .cl-sheet-body { grid-template-columns: 1fr; }
+    .cl-col-b { position: static; }
+}
+.cl-rev-status { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; font-size: 13px; line-height: 1.5; }
+.cl-rev-status.wait { background: #fef3c7; color: #92400e; }
+.cl-rev-status.done { background: #dcfce7; color: #166534; }
+.cl-rev-status.off { background: #ececec; color: #666; }
+
+.cl-rev-open { margin: 0 0 16px; padding: 14px; border-radius: 12px; background: #fff; border: 1px solid #f0d4d8; }
+.cl-rev-open time { display: block; margin-bottom: 6px; font-size: 12px; color: #8a90a6; }
+.cl-rev-open p { margin: 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.cl-rev-open .cl-rev-more { margin-top: 10px; padding: 9px 12px; border-left: 3px solid #e8a7ae; border-radius: 0 8px 8px 0; background: #fdf1f3; font-size: 13px; }
+.cl-rev-more time { margin-bottom: 2px; font-size: 11px; }
