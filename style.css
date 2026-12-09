@@ -595,3 +595,140 @@ select {
     display: block;
     margin: 0;
 }
+
+
+/* ========================================
+   DARK MODE — SIDEBAR
+======================================== */
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+
+    --white: #1a1a1d;
+    --grey-bg: #111113;
+    --grey-line: #303037;
+    --grey-text: #c0c0c8;
+    --grey-muted: #85858f;
+    --ink: #ececee;
+    --red-soft: rgba(212,32,44,.18);
+}
+
+/* Main background */
+html[data-theme="dark"] body,
+html[data-theme="dark"] .page-layout,
+html[data-theme="dark"] .page-content {
+    background: #111113;
+    color: #ececee;
+}
+
+/* Sidebar */
+html[data-theme="dark"] .sidebar,
+html[data-theme="dark"] #sidebar-container .sidebar {
+    background: #1a1a1d;
+    border-right: 1px solid #303037;
+    color: #ececee;
+}
+
+/* Sidebar header */
+html[data-theme="dark"] .sidebar-header {
+    border-bottom-color: #303037;
+}
+
+/* Navigation section */
+html[data-theme="dark"] .section-label {
+    color: #85858f;
+}
+
+html[data-theme="dark"] .nav-link {
+    color: #bdbdc5;
+}
+
+html[data-theme="dark"] .nav-link:hover {
+    background: #29292f;
+    color: #ffffff;
+}
+
+html[data-theme="dark"] .nav-link.active {
+    background: #d4202c;
+    color: #ffffff;
+}
+
+/* World clock */
+html[data-theme="dark"] .sidebar-clock {
+    border-top-color: #303037;
+}
+
+html[data-theme="dark"] .clock-label {
+    color: #85858f;
+}
+
+html[data-theme="dark"] .clock-row {
+    color: #ececee;
+}
+
+html[data-theme="dark"] .clock-row.home {
+    background: rgba(212,32,44,.16);
+}
+
+html[data-theme="dark"] .clock-city,
+html[data-theme="dark"] .clock-hm {
+    color: #ececee;
+}
+
+html[data-theme="dark"] .clock-row.home .clock-hm {
+    color: #ff737d;
+}
+
+html[data-theme="dark"] .clock-code,
+html[data-theme="dark"] .clock-date,
+html[data-theme="dark"] .clock-sec,
+html[data-theme="dark"] .clock-ampm {
+    color: #85858f;
+}
+
+/* Sidebar footer */
+html[data-theme="dark"] .sidebar-footer {
+    border-top-color: #303037;
+}
+
+html[data-theme="dark"] .footer-link {
+    color: #a6a6af;
+}
+
+html[data-theme="dark"] .footer-link:hover {
+    background: #29292f;
+    color: #ffffff;
+}
+
+html[data-theme="dark"] .footer-link.logout {
+    color: #ff737d;
+}
+
+html[data-theme="dark"] .footer-link.logout:hover {
+    background: rgba(212,32,44,.18);
+    color: #ff8b93;
+}
+
+/* Collapsed sidebar */
+html[data-theme="dark"] .sidebar.collapsed {
+    background: #1a1a1d;
+    border-right-color: #303037;
+}
+
+/* Sidebar scrollbar */
+html[data-theme="dark"] .sidebar-content {
+    scrollbar-color: #45454e #1a1a1d;
+}
+
+html[data-theme="dark"] .sidebar-content::-webkit-scrollbar {
+    width: 6px;
+}
+
+html[data-theme="dark"] .sidebar-content::-webkit-scrollbar-thumb {
+    background: #45454e;
+    border-radius: 10px;
+}
+
+html[data-theme="dark"] .sidebar-content::-webkit-scrollbar-track {
+    background: #1a1a1d;
+}

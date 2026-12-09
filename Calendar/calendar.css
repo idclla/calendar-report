@@ -1932,3 +1932,647 @@ html { scroll-behavior: smooth; }
     height: 9px;
     padding: 0;
 }
+
+
+/* =========================================================
+   ONEPOINT CALENDAR — DARK MODE
+   Charcoal + Red Theme
+   Add this block at the VERY BOTTOM of calendar.css
+========================================================= */
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+
+    --red: #E3263E;
+    --red-dark: #FF4658;
+    --red-soft: rgba(227, 38, 62, 0.16);
+
+    --grey-1: #18181B;
+    --grey-2: #29292F;
+    --line: #34343A;
+
+    --ink: #F4F4F5;
+    --muted: #A1A1AA;
+
+    --field: #25252B;
+    --need-bg: #303036;
+    --need: #C4C4CC;
+
+    --danger: #FF596B;
+}
+
+/* PAGE BACKGROUND */
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+    background: #151518 !important;
+    color: #F4F4F5 !important;
+}
+
+html[data-theme="dark"] .calendar-page {
+    color: #F4F4F5 !important;
+    background: transparent !important;
+}
+
+/* HEADER */
+html[data-theme="dark"] .cal-header h1,
+html[data-theme="dark"] .cal-nav h2,
+html[data-theme="dark"] .calendar-page h1,
+html[data-theme="dark"] .calendar-page h2,
+html[data-theme="dark"] .calendar-page h3 {
+    color: #F4F4F5 !important;
+}
+
+html[data-theme="dark"] .eyebrow {
+    color: #E36A78 !important;
+}
+
+html[data-theme="dark"] .theme-field label,
+html[data-theme="dark"] .stats-row {
+    color: #C4C4CC !important;
+}
+
+html[data-theme="dark"] .theme-field label small,
+html[data-theme="dark"] .help,
+html[data-theme="dark"] .hint {
+    color: #A1A1AA !important;
+}
+
+html[data-theme="dark"] .theme-field input {
+    color: #F4F4F5 !important;
+    border-bottom-color: #34343A !important;
+}
+
+html[data-theme="dark"] .theme-field input::placeholder {
+    color: #777780 !important;
+}
+
+html[data-theme="dark"] .stats-row strong {
+    color: #FFFFFF !important;
+}
+
+/* CALENDAR MAIN PANEL */
+html[data-theme="dark"] .cal-card {
+    background: #202024 !important;
+    border: 1px solid #34343A !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18) !important;
+}
+
+/* TOOLBAR */
+html[data-theme="dark"] .cal-toolbar {
+    background: #202024 !important;
+    border-bottom: 1px solid #34343A !important;
+}
+
+html[data-theme="dark"] .cal-nav h2 {
+    color: #F4F4F5 !important;
+}
+
+html[data-theme="dark"] .icon-btn {
+    color: #E4E4E7 !important;
+    background: #29292F !important;
+    border-color: #3A3A42 !important;
+}
+
+html[data-theme="dark"] .icon-btn:hover {
+    color: #FFFFFF !important;
+    background: #E3263E !important;
+    border-color: #E3263E !important;
+}
+
+html[data-theme="dark"] .btn-ghost {
+    color: #F4F4F5 !important;
+    background: #29292F !important;
+    border-color: #3A3A42 !important;
+}
+
+html[data-theme="dark"] .btn-ghost:hover {
+    color: #FFFFFF !important;
+    background: #E3263E !important;
+    border-color: #E3263E !important;
+}
+
+/* VIEW TOGGLE */
+html[data-theme="dark"] .view-toggle {
+    background: #151518 !important;
+    border: 1px solid #34343A !important;
+}
+
+html[data-theme="dark"] .view-toggle button {
+    color: #A1A1AA !important;
+    background: transparent !important;
+}
+
+html[data-theme="dark"] .view-toggle button.active {
+    color: #FFFFFF !important;
+    background: #E3263E !important;
+    box-shadow: 0 2px 8px rgba(227, 38, 62, 0.25) !important;
+}
+
+html[data-theme="dark"] .view-toggle button:hover:not(.active) {
+    color: #FFFFFF !important;
+    background: #303036 !important;
+}
+
+/* FILTERS */
+html[data-theme="dark"] .cal-filters {
+    background: #202024 !important;
+    border-bottom: 1px solid #34343A !important;
+}
+
+html[data-theme="dark"] .cal-filters input,
+html[data-theme="dark"] .cal-filters select,
+html[data-theme="dark"] .search-box input {
+    color: #F4F4F5 !important;
+    background-color: #29292F !important;
+    border: 1px solid #3A3A42 !important;
+}
+
+html[data-theme="dark"] .cal-filters input::placeholder {
+    color: #85858F !important;
+}
+
+html[data-theme="dark"] .cal-filters select option {
+    color: #F4F4F5 !important;
+    background: #25252B !important;
+}
+
+html[data-theme="dark"] .search-box svg {
+    color: #A1A1AA !important;
+}
+
+html[data-theme="dark"] .cal-filters input:focus,
+html[data-theme="dark"] .cal-filters select:focus {
+    border-color: #E3263E !important;
+    box-shadow: 0 0 0 3px rgba(227, 38, 62, 0.16) !important;
+}
+
+/* WEEKDAY HEADER */
+html[data-theme="dark"] .weekdays {
+    background: #25252A !important;
+    border-top: 1px solid #34343A !important;
+    border-bottom: 1px solid #34343A !important;
+}
+
+html[data-theme="dark"] .weekdays div {
+    color: #C4C4CC !important;
+    background: #25252A !important;
+}
+
+/* CALENDAR DATE CELLS */
+html[data-theme="dark"] .day-cell {
+    background: #1C1C20 !important;
+    border-right: 1px solid #303036 !important;
+    border-bottom: 1px solid #303036 !important;
+}
+
+html[data-theme="dark"] .day-cell.weekend {
+    background: #19191D !important;
+}
+
+html[data-theme="dark"] .day-cell.muted {
+    background: #17171A !important;
+}
+
+html[data-theme="dark"] .day-cell.muted .day-num {
+    color: #666670 !important;
+}
+
+html[data-theme="dark"] .day-num {
+    color: #F4F4F5 !important;
+}
+
+html[data-theme="dark"] .day-cell.today .day-num {
+    color: #FFFFFF !important;
+    background: #E3263E !important;
+    box-shadow: 0 2px 8px rgba(227, 38, 62, 0.3) !important;
+}
+
+html[data-theme="dark"] .day-cell.drop-target {
+    background: rgba(227, 38, 62, 0.13) !important;
+    box-shadow: inset 0 0 0 2px #E3263E !important;
+}
+
+html[data-theme="dark"] .add-day {
+    color: #8B8B95 !important;
+}
+
+html[data-theme="dark"] .add-day:hover,
+html[data-theme="dark"] .day-cell:hover .add-day {
+    color: #FF596B !important;
+    background: #303036 !important;
+}
+
+/* CONTENT CARDS */
+html[data-theme="dark"] .content-card {
+    color: #F4F4F5 !important;
+    background: #29292F !important;
+    border: 1px solid #3A3A42 !important;
+    border-left: 3px solid #777780 !important;
+}
+
+html[data-theme="dark"] .content-card.is-ready {
+    background: #302126 !important;
+    border-color: #563039 !important;
+    border-left-color: #E3263E !important;
+}
+
+html[data-theme="dark"] .content-card:hover {
+    background: #343038 !important;
+    border-color: #E3263E !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28) !important;
+}
+
+html[data-theme="dark"] .card-title {
+    color: #F4F4F5 !important;
+}
+
+html[data-theme="dark"] .card-time,
+html[data-theme="dark"] .card-channels {
+    color: #A1A1AA !important;
+}
+
+html[data-theme="dark"] .chip.ok {
+    color: #FF9AA5 !important;
+    background: rgba(227, 38, 62, 0.18) !important;
+}
+
+html[data-theme="dark"] .chip.need {
+    color: #C4C4CC !important;
+    background: #38383F !important;
+}
+
+/* LIST VIEW */
+html[data-theme="dark"] .list-view {
+    background: #1C1C20 !important;
+    border-top-color: #34343A !important;
+}
+
+html[data-theme="dark"] .list-row {
+    color: #F4F4F5 !important;
+    background: #1C1C20 !important;
+    border-bottom-color: #34343A !important;
+}
+
+html[data-theme="dark"] .list-row:hover {
+    background: #29292F !important;
+}
+
+html[data-theme="dark"] .list-date,
+html[data-theme="dark"] .list-title,
+html[data-theme="dark"] .list-empty strong {
+    color: #F4F4F5 !important;
+}
+
+html[data-theme="dark"] .list-sub,
+html[data-theme="dark"] .list-date small,
+html[data-theme="dark"] .list-empty {
+    color: #A1A1AA !important;
+}
+
+/* CALENDAR FOOTER */
+html[data-theme="dark"] .cal-footer {
+    color: #A1A1AA !important;
+    background: #202024 !important;
+    border-top: 1px solid #34343A !important;
+}
+
+html[data-theme="dark"] .legend {
+    color: #C4C4CC !important;
+}
+
+/* APPROVAL BAR AND REVIEW BAR */
+html[data-theme="dark"] #reviewBar {
+    color: #F4F4F5 !important;
+}
+
+html[data-theme="dark"] #reviewBar > *,
+html[data-theme="dark"] #reviewBar [class] {
+    color: #E4E4E7 !important;
+    border-color: #3A3A42 !important;
+}
+
+html[data-theme="dark"] #reviewBar > div,
+html[data-theme="dark"] #reviewBar > section {
+    background: #222226 !important;
+    border: 1px solid #3A3A42 !important;
+    border-radius: 12px !important;
+}
+
+html[data-theme="dark"] #reviewBar button {
+    color: #F4F4F5 !important;
+    background: #29292F !important;
+    border: 1px solid #45454D !important;
+}
+
+html[data-theme="dark"] #reviewBar button:hover {
+    color: #FFFFFF !important;
+    background: #E3263E !important;
+    border-color: #E3263E !important;
+}
+
+/* MONTHLY OVERVIEW AND FEEDBACK PANELS */
+html[data-theme="dark"] .accordion {
+    color: #F4F4F5 !important;
+    background: #202024 !important;
+    border-color: #34343A !important;
+}
+
+html[data-theme="dark"] .acc-head {
+    color: #F4F4F5 !important;
+    background: #202024 !important;
+}
+
+html[data-theme="dark"] .acc-head:hover {
+    background: #29292F !important;
+}
+
+html[data-theme="dark"] .acc-sub,
+html[data-theme="dark"] .fb-intro,
+html[data-theme="dark"] .budget-text span {
+    color: #A1A1AA !important;
+}
+
+html[data-theme="dark"] .acc-body {
+    background: #202024 !important;
+    border-top-color: #34343A !important;
+}
+
+html[data-theme="dark"] .acc-inner {
+    color: #E4E4E7 !important;
+}
+
+html[data-theme="dark"] .channel-totals,
+html[data-theme="dark"] .budget-row,
+html[data-theme="dark"] .approve-block {
+    border-color: #34343A !important;
+}
+
+html[data-theme="dark"] .channel-totals.empty {
+    color: #A1A1AA !important;
+}
+
+html[data-theme="dark"] .total-row,
+html[data-theme="dark"] .total-row strong,
+html[data-theme="dark"] .budget-text strong,
+html[data-theme="dark"] .goals-head .link-btn {
+    color: #F4F4F5 !important;
+}
+
+html[data-theme="dark"] .budget-input select {
+    color: #E4E4E7 !important;
+    background: transparent !important;
+}
+
+html[data-theme="dark"] .budget-input input {
+    color: #F4F4F5 !important;
+    background: transparent !important;
+}
+
+html[data-theme="dark"] .budget-input input:focus {
+    background: #29292F !important;
+    border-color: #E3263E !important;
+}
+
+html[data-theme="dark"] .goals-head {
+    color: #A1A1AA !important;
+}
+
+html[data-theme="dark"] .goal-num {
+    color: #D4D4D8 !important;
+    background: #303036 !important;
+}
+
+html[data-theme="dark"] .goal-name,
+html[data-theme="dark"] .goal-count {
+    color: #FF596B !important;
+}
+
+html[data-theme="dark"] .goal-row input {
+    color: #F4F4F5 !important;
+    background: #29292F !important;
+    border-color: #3A3A42 !important;
+}
+
+html[data-theme="dark"] .note-item {
+    color: #E4E4E7 !important;
+    background: #29292F !important;
+    border-color: #3A3A42 !important;
+}
+
+html[data-theme="dark"] .note-text {
+    color: #E4E4E7 !important;
+}
+
+html[data-theme="dark"] .note-date {
+    color: #A1A1AA !important;
+}
+
+html[data-theme="dark"] .approved-box {
+    color: #FF9AA5 !important;
+    background: rgba(227, 38, 62, 0.14) !important;
+}
+
+/* GENERAL BUTTONS AND LINKS */
+html[data-theme="dark"] .btn-primary {
+    color: #FFFFFF !important;
+    background: #E3263E !important;
+    border-color: #E3263E !important;
+}
+
+html[data-theme="dark"] .btn-primary:hover {
+    background: #C91D34 !important;
+    border-color: #C91D34 !important;
+}
+
+html[data-theme="dark"] .btn-outline {
+    color: #E4E4E7 !important;
+    background: #29292F !important;
+    border-color: #45454D !important;
+}
+
+html[data-theme="dark"] .btn-outline:hover {
+    color: #FFFFFF !important;
+    background: #34343A !important;
+    border-color: #E3263E !important;
+}
+
+html[data-theme="dark"] .btn-danger {
+    color: #FF8D9A !important;
+    background: #302126 !important;
+    border-color: #69313C !important;
+}
+
+html[data-theme="dark"] .link-btn {
+    color: #C4C4CC !important;
+}
+
+html[data-theme="dark"] .link-btn:hover,
+html[data-theme="dark"] .link-btn.strong {
+    color: #FF596B !important;
+}
+
+html[data-theme="dark"] .link-btn.danger {
+    color: #FF7180 !important;
+}
+
+/* CREATE / EDIT CONTENT MODAL */
+html[data-theme="dark"] .modal-overlay {
+    background: rgba(0, 0, 0, 0.78) !important;
+}
+
+html[data-theme="dark"] .modal {
+    color: #F4F4F5 !important;
+    background: #202024 !important;
+    border: 1px solid #3A3A42 !important;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55) !important;
+}
+
+html[data-theme="dark"] .modal-head {
+    background: #202024 !important;
+    border-bottom-color: #34343A !important;
+}
+
+html[data-theme="dark"] .modal-head h2 {
+    color: #F4F4F5 !important;
+}
+
+html[data-theme="dark"] .modal .eyebrow {
+    color: #FF7180 !important;
+}
+
+html[data-theme="dark"] .field label,
+html[data-theme="dark"] .plain-label,
+html[data-theme="dark"] .acc-inner .field label {
+    color: #E4E4E7 !important;
+}
+
+html[data-theme="dark"] .modal input[type="text"],
+html[data-theme="dark"] .modal input[type="date"],
+html[data-theme="dark"] .modal input[type="time"],
+html[data-theme="dark"] .modal input[type="url"],
+html[data-theme="dark"] .modal select,
+html[data-theme="dark"] .modal textarea,
+html[data-theme="dark"] .acc-inner textarea,
+html[data-theme="dark"] .approve-row input {
+    color: #F4F4F5 !important;
+    background-color: #29292F !important;
+    border-color: #414149 !important;
+}
+
+html[data-theme="dark"] .modal input::placeholder,
+html[data-theme="dark"] .modal textarea::placeholder,
+html[data-theme="dark"] .acc-inner textarea::placeholder {
+    color: #85858F !important;
+}
+
+html[data-theme="dark"] .modal select option {
+    color: #F4F4F5 !important;
+    background: #29292F !important;
+}
+
+html[data-theme="dark"] .modal input:focus,
+html[data-theme="dark"] .modal select:focus,
+html[data-theme="dark"] .modal textarea:focus,
+html[data-theme="dark"] .acc-inner textarea:focus {
+    border-color: #E3263E !important;
+    box-shadow: 0 0 0 3px rgba(227, 38, 62, 0.16) !important;
+}
+
+html[data-theme="dark"] .modal select {
+    color-scheme: dark;
+}
+
+html[data-theme="dark"] .close-btn {
+    color: #E4E4E7 !important;
+    background: #34343A !important;
+}
+
+html[data-theme="dark"] .close-btn:hover {
+    color: #FFFFFF !important;
+    background: #E3263E !important;
+}
+
+html[data-theme="dark"] .modal-foot {
+    background: #1A1A1E !important;
+    border-top-color: #34343A !important;
+}
+
+html[data-theme="dark"] .channel-list {
+    color: #E4E4E7 !important;
+    background: #25252B !important;
+    border-color: #414149 !important;
+}
+
+html[data-theme="dark"] .channel-list label {
+    color: #E4E4E7 !important;
+}
+
+html[data-theme="dark"] .art-preview {
+    background: #29292F !important;
+    border-color: #414149 !important;
+}
+
+html[data-theme="dark"] .art-empty {
+    color: #A1A1AA !important;
+}
+
+html[data-theme="dark"] .note-box {
+    color: #D4D4D8 !important;
+    background: #29292F !important;
+}
+
+html[data-theme="dark"] .money-input span {
+    color: #C4C4CC !important;
+}
+
+/* DISCUSSION LINK AND BADGE */
+html[data-theme="dark"] .discuss-link {
+    color: #FF7180 !important;
+}
+
+html[data-theme="dark"] .review-badge {
+    background: #E3263E !important;
+    color: #FFFFFF !important;
+}
+
+/* SCROLLBARS */
+html[data-theme="dark"] * {
+    scrollbar-color: #484850 #202024;
+}
+
+html[data-theme="dark"] *::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+}
+
+html[data-theme="dark"] *::-webkit-scrollbar-track {
+    background: #202024;
+}
+
+html[data-theme="dark"] *::-webkit-scrollbar-thumb {
+    background: #484850;
+    border: 2px solid #202024;
+    border-radius: 10px;
+}
+
+html[data-theme="dark"] *::-webkit-scrollbar-thumb:hover {
+    background: #E3263E;
+}
+
+/* MOBILE */
+@media (max-width: 800px) {
+    html[data-theme="dark"] .cal-toolbar {
+        background: #202024 !important;
+    }
+}
+
+/* PRINT MUST REMAIN LIGHT */
+@media print {
+    html[data-theme="dark"] body,
+    html[data-theme="dark"] .calendar-page,
+    html[data-theme="dark"] .cal-card,
+    html[data-theme="dark"] .day-cell {
+        color: #1F1F1F !important;
+        background: #FFFFFF !important;
+    }
+}

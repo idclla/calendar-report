@@ -1,0 +1,433 @@
+
+/* =========================================
+   ONEPOINT — SHARED DARK MODE
+   Palette:
+   Background: #171719
+   Surface:    #222226
+   Border:     #303036
+   Red:        #E32636
+========================================= */
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+
+    --dark-bg: #171719;
+    --dark-surface: #222226;
+    --dark-surface-2: #252529;
+    --dark-border: #303036;
+    --dark-text: #F2F2F3;
+    --dark-muted: #A1A1AA;
+    --dark-red: #E32636;
+    --dark-red-hover: #FF4655;
+}
+
+/* PAGE BASE */
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+    background: var(--dark-bg) !important;
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] body {
+    color-scheme: dark;
+}
+
+html[data-theme="dark"] .page-layout,
+html[data-theme="dark"] .page-content,
+html[data-theme="dark"] main {
+    background-color: var(--dark-bg);
+    color: var(--dark-text);
+}
+
+/* HEADINGS AND TEXT */
+html[data-theme="dark"] h1,
+html[data-theme="dark"] h2,
+html[data-theme="dark"] h3,
+html[data-theme="dark"] h4,
+html[data-theme="dark"] strong,
+html[data-theme="dark"] label {
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] p,
+html[data-theme="dark"] small,
+html[data-theme="dark"] .breadcrumb,
+html[data-theme="dark"] .breadcrumb span,
+html[data-theme="dark"] .stat-note,
+html[data-theme="dark"] .page-footer,
+html[data-theme="dark"] .help,
+html[data-theme="dark"] .hint {
+    color: var(--dark-muted);
+}
+
+/* DASHBOARD HEADER */
+html[data-theme="dark"] .page-header,
+html[data-theme="dark"] .section-heading {
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] .live-date {
+    background: var(--dark-surface);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] .theme-toggle {
+    background: var(--dark-surface);
+    border: 1px solid var(--dark-border);
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] .theme-toggle:hover {
+    background: var(--dark-surface-2);
+    border-color: var(--dark-red);
+    color: var(--dark-red-hover);
+}
+
+/* THEME TOGGLE ICONS */
+.theme-toggle .ico-sun {
+    display: none;
+}
+
+.theme-toggle .ico-moon {
+    display: block;
+}
+
+html[data-theme="dark"] .theme-toggle .ico-sun {
+    display: block;
+}
+
+html[data-theme="dark"] .theme-toggle .ico-moon {
+    display: none;
+}
+
+/* DASHBOARD STAT CARDS AND CLIENT CARDS */
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .dashboard-card,
+html[data-theme="dark"] .client-card,
+html[data-theme="dark"] .client-grid > article,
+html[data-theme="dark"] .overview-card {
+    background: var(--dark-surface);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] .client-id h3,
+html[data-theme="dark"] .client-id p,
+html[data-theme="dark"] .client-contact,
+html[data-theme="dark"] .client-chips,
+html[data-theme="dark"] .progress-caption {
+    color: var(--dark-muted);
+}
+
+html[data-theme="dark"] .client-chips span {
+    background: var(--dark-surface-2);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] .progress-track {
+    background: #38383F;
+}
+
+/* SEARCH AND FORM INPUTS */
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+    background-color: #1C1C20;
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+    color: #777780;
+}
+
+html[data-theme="dark"] input:focus,
+html[data-theme="dark"] select:focus,
+html[data-theme="dark"] textarea:focus {
+    border-color: var(--dark-red);
+    outline-color: var(--dark-red);
+}
+
+/* CALENDAR HEADER */
+html[data-theme="dark"] .cal-header,
+html[data-theme="dark"] .cal-toolbar,
+html[data-theme="dark"] .cal-filters,
+html[data-theme="dark"] .theme-row,
+html[data-theme="dark"] .stats-row {
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] .cal-card {
+    background: var(--dark-surface);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+/* CALENDAR TOOLBAR */
+html[data-theme="dark"] .icon-btn,
+html[data-theme="dark"] .btn-ghost,
+html[data-theme="dark"] .view-toggle,
+html[data-theme="dark"] .view-toggle button,
+html[data-theme="dark"] .panel-trigger {
+    background: var(--dark-surface-2);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] .view-toggle button.active,
+html[data-theme="dark"] .panel-trigger:hover,
+html[data-theme="dark"] .icon-btn:hover {
+    background: #34343A;
+    color: var(--dark-red-hover);
+    border-color: var(--dark-red);
+}
+
+/* CALENDAR FILTERS */
+html[data-theme="dark"] .cal-filters input,
+html[data-theme="dark"] .cal-filters select,
+html[data-theme="dark"] .search-box {
+    background: #1C1C20;
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+/* WEEKDAYS AND DAY CELLS */
+html[data-theme="dark"] .weekdays {
+    background: #1C1C20;
+    color: var(--dark-muted);
+    border-color: var(--dark-border);
+}
+
+html[data-theme="dark"] .weekdays > div {
+    color: var(--dark-muted);
+    border-color: var(--dark-border);
+}
+
+html[data-theme="dark"] .days-grid {
+    background: var(--dark-border);
+    border-color: var(--dark-border);
+}
+
+html[data-theme="dark"] .day-cell,
+html[data-theme="dark"] .calendar-day,
+html[data-theme="dark"] .days-grid > div {
+    background: var(--dark-surface);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] .day-cell:hover,
+html[data-theme="dark"] .calendar-day:hover {
+    background: #29292F;
+}
+
+html[data-theme="dark"] .day-number,
+html[data-theme="dark"] .day-cell .date {
+    color: var(--dark-text);
+}
+
+/* CALENDAR CONTENT CARDS */
+html[data-theme="dark"] .content-card,
+html[data-theme="dark"] .post-card,
+html[data-theme="dark"] .list-view,
+html[data-theme="dark"] .list-row {
+    background: var(--dark-surface-2);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] .content-card h3,
+html[data-theme="dark"] .content-card p,
+html[data-theme="dark"] .post-card h3,
+html[data-theme="dark"] .list-row {
+    color: var(--dark-text);
+}
+
+/* CALENDAR FOOTER */
+html[data-theme="dark"] .cal-footer {
+    border-color: var(--dark-border);
+    color: var(--dark-muted);
+}
+
+/* MODALS AND OVERLAYS */
+html[data-theme="dark"] .modal-overlay,
+html[data-theme="dark"] .panel-overlay,
+html[data-theme="dark"] .accordion {
+    background: rgba(0, 0, 0, 0.72);
+}
+
+html[data-theme="dark"] .modal,
+html[data-theme="dark"] .acc-inner,
+html[data-theme="dark"] .cm-sheet {
+    background: var(--dark-surface);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] .modal-head,
+html[data-theme="dark"] .modal-foot,
+html[data-theme="dark"] .acc-head {
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+/* MODAL FIELDS */
+html[data-theme="dark"] .field label,
+html[data-theme="dark"] .plain-label {
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] .field input,
+html[data-theme="dark"] .field select,
+html[data-theme="dark"] .field textarea,
+html[data-theme="dark"] .video-input-wrap,
+html[data-theme="dark"] .money-input {
+    background: #1C1C20;
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+/* ARTWORK PREVIEW */
+html[data-theme="dark"] .art-preview,
+html[data-theme="dark"] .art-empty {
+    background: #1C1C20;
+    border-color: var(--dark-border);
+    color: var(--dark-muted);
+}
+
+/* CHANNELS */
+html[data-theme="dark"] .channel-chips button,
+html[data-theme="dark"] .channel-chips label,
+html[data-theme="dark"] .channel-chip {
+    background: var(--dark-surface-2);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+/* NOTES AND APPROVAL */
+html[data-theme="dark"] .note-box,
+html[data-theme="dark"] .note-item,
+html[data-theme="dark"] .approved-box,
+html[data-theme="dark"] .approve-block {
+    background: var(--dark-surface-2);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+/* OVERVIEW AND BUDGET */
+html[data-theme="dark"] .budget-row,
+html[data-theme="dark"] .budget-input,
+html[data-theme="dark"] .goal-row,
+html[data-theme="dark"] .channel-total {
+    background: var(--dark-surface-2);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+/* DISCUSSION AND ACCOUNT MENUS */
+html[data-theme="dark"] .account-pop,
+html[data-theme="dark"] .cal-account-pop,
+html[data-theme="dark"] .discussion-box,
+html[data-theme="dark"] .discussion-thread {
+    background: var(--dark-surface);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+/* Dashboard account menu styles are injected by dashboard.js. */
+html[data-theme="dark"] .account-pop {
+    background: var(--dark-surface) !important;
+    border-color: var(--dark-border) !important;
+}
+
+html[data-theme="dark"] .account-pop button {
+    color: var(--dark-text) !important;
+}
+
+html[data-theme="dark"] .account-pop button:hover {
+    background: #34343A !important;
+    color: var(--dark-red-hover) !important;
+}
+
+html[data-theme="dark"] .account-who {
+    border-color: var(--dark-border) !important;
+}
+
+html[data-theme="dark"] .account-who span {
+    color: var(--dark-muted) !important;
+}
+
+/* DASHBOARD POP-UP FORMS */
+html[data-theme="dark"] .cm-sheet {
+    background: var(--dark-surface) !important;
+    color: var(--dark-text) !important;
+}
+
+html[data-theme="dark"] .cm-form label {
+    color: var(--dark-text) !important;
+}
+
+html[data-theme="dark"] .cm-form input {
+    background: #1C1C20 !important;
+    border-color: var(--dark-border) !important;
+    color: var(--dark-text) !important;
+}
+
+html[data-theme="dark"] .cm-actions {
+    border-color: var(--dark-border) !important;
+}
+
+html[data-theme="dark"] .cm-btn {
+    background: var(--dark-surface-2);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+html[data-theme="dark"] .cm-btn.primary {
+    background: var(--dark-red);
+    border-color: var(--dark-red);
+    color: #fff;
+}
+
+/* PRIMARY BUTTONS */
+html[data-theme="dark"] .btn-primary,
+html[data-theme="dark"] .client-btn.primary {
+    background: var(--dark-red);
+    border-color: var(--dark-red);
+    color: #fff;
+}
+
+html[data-theme="dark"] .btn-primary:hover,
+html[data-theme="dark"] .client-btn.primary:hover {
+    background: var(--dark-red-hover);
+    border-color: var(--dark-red-hover);
+}
+
+/* LINKS AND RED ACCENTS */
+html[data-theme="dark"] a,
+html[data-theme="dark"] .link-btn {
+    color: var(--dark-red-hover);
+}
+
+/* FOOTERS AND DIVIDERS */
+html[data-theme="dark"] .page-footer,
+html[data-theme="dark"] hr {
+    border-color: var(--dark-border);
+}
+
+/* SCROLLBARS */
+html[data-theme="dark"] * {
+    scrollbar-color: #45454D #1C1C20;
+}
+
+/* KEEP PRINTED REPORTS LIGHT */
+@media print {
+    html[data-theme="dark"],
+    html[data-theme="dark"] body {
+        background: #fff !important;
+        color: #222 !important;
+    }
+}

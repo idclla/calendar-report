@@ -221,7 +221,7 @@
                     <p>${esc(client.email || '')}</p>
                 </div>
             </div>
-            ${contact ? `<p class="client-contact">${contact}</p>` : ''}
+            <p class="client-contact${contact ? '' : ' empty'}">${contact || 'No contact details'}</p>
 
             <div class="client-chips">
                 <span><b>${s.pending}</b> pending</span>

@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,8 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OnePoint | Content Calendar</title>
 
+    <!-- Apply saved theme before page renders -->
+    <script src="../theme.js"></script>
+
     <link rel="stylesheet" href="../style.css">
     <link rel="stylesheet" href="calendar.css">
+
+    <!-- Shared dark mode styles must load after calendar.css -->
+    <link rel="stylesheet" href="../theme.css">
 
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -23,15 +30,25 @@
                 <span class="eyebrow">CONTENT PLANNER</span>
                 <h1>Content calendar</h1>
             </div>
+
             <div class="cal-header-actions">
                 <span id="notifMount"></span>
+
                 <button class="btn-primary" id="openModalBtn" type="button">
                     <i data-lucide="plus"></i> Add content
                 </button>
+
                 <details class="cal-account" id="calAccount">
-                    <summary aria-label="Account menu"><span id="calInitials"></span></summary>
+                    <summary aria-label="Account menu">
+                        <span id="calInitials"></span>
+                    </summary>
+
                     <div class="cal-account-pop">
-                        <div class="cal-account-who"><b id="calName"></b><span id="calRole"></span></div>
+                        <div class="cal-account-who">
+                            <b id="calName"></b>
+                            <span id="calRole"></span>
+                        </div>
+
                         <button type="button" id="calPassword">Change password</button>
                         <button type="button" id="calSignOut">Sign out</button>
                     </div>
@@ -42,12 +59,25 @@
         <!-- THEME + TAGLINE -->
         <section class="theme-row">
             <div class="theme-field">
-                <label for="campaignTheme">Campaign theme <small id="themeMonth"></small></label>
-                <input type="text" id="campaignTheme" placeholder="Add a campaign theme." maxlength="80">
+                <label for="campaignTheme">
+                    Campaign theme <small id="themeMonth"></small>
+                </label>
+                <input
+                    type="text"
+                    id="campaignTheme"
+                    placeholder="Add a campaign theme."
+                    maxlength="80"
+                >
             </div>
+
             <div class="theme-field">
                 <label for="tagline">Tagline</label>
-                <input type="text" id="tagline" placeholder="Add a tagline." maxlength="120">
+                <input
+                    type="text"
+                    id="tagline"
+                    placeholder="Add a tagline."
+                    maxlength="120"
+                >
             </div>
         </section>
 
@@ -58,46 +88,75 @@
             <span><strong id="statCaptions">0</strong> captions needed</span>
             <span><strong id="statArtworks">0</strong> artwork or video needed</span>
         </section>
-                <div id="reviewBar"></div>
+
+        <div id="reviewBar"></div>
 
         <!-- CALENDAR CARD -->
         <section class="cal-card">
 
             <div class="cal-toolbar">
                 <div class="cal-nav">
-                    <button class="icon-btn" id="prevMonth" type="button" aria-label="Previous month"><i data-lucide="chevron-left"></i></button>
+                    <button class="icon-btn" id="prevMonth" type="button" aria-label="Previous month">
+                        <i data-lucide="chevron-left"></i>
+                    </button>
+
                     <h2 id="monthYear">December 2026</h2>
-                    <button class="icon-btn" id="nextMonth" type="button" aria-label="Next month"><i data-lucide="chevron-right"></i></button>
+
+                    <button class="icon-btn" id="nextMonth" type="button" aria-label="Next month">
+                        <i data-lucide="chevron-right"></i>
+                    </button>
+
                     <button class="btn-ghost" id="todayBtn" type="button">Today</button>
                 </div>
 
                 <div class="toolbar-actions">
                     <div class="view-toggle" role="tablist">
-                        <button type="button" class="active" data-view="calendar"><i data-lucide="layout-grid"></i> Calendar</button>
-                        <button type="button" data-view="list"><i data-lucide="list"></i> List</button>
+                        <button type="button" class="active" data-view="calendar">
+                            <i data-lucide="layout-grid"></i> Calendar
+                        </button>
+
+                        <button type="button" data-view="list">
+                            <i data-lucide="list"></i> List
+                        </button>
                     </div>
+
                     <div class="planner-panel-actions">
-                        <button type="button" class="panel-trigger" id="openOverviewBtn"><i data-lucide="chart-no-axes-column"></i><span>Overview</span></button>
-                        <button type="button" class="panel-trigger" id="openFeedbackBtn"><i data-lucide="message-square-text"></i><span>Feedback &amp; approval</span></button>
-                        <button type="button" class="panel-trigger" id="printReportBtn"><i data-lucide="printer"></i><span>Print month report</span></button>
+                        <button type="button" class="panel-trigger" id="openOverviewBtn">
+                            <i data-lucide="chart-no-axes-column"></i>
+                            <span>Overview</span>
+                        </button>
+
+                        <button type="button" class="panel-trigger" id="openFeedbackBtn">
+                            <i data-lucide="message-square-text"></i>
+                            <span>Feedback &amp; approval</span>
+                        </button>
+
+                        <button type="button" class="panel-trigger" id="printReportBtn">
+                            <i data-lucide="printer"></i>
+                            <span>Print month report</span>
+                        </button>
                     </div>
                 </div>
             </div>
 
+            <!-- FILTERS -->
             <div class="cal-filters">
                 <div class="search-box">
                     <i data-lucide="search"></i>
                     <input type="text" id="filterSearch" placeholder="Find content...">
                 </div>
+
                 <select id="filterReadiness" aria-label="Filter by readiness">
                     <option value="">All readiness</option>
-<option value="ready">Complete</option>
+                    <option value="ready">Complete</option>
                     <option value="caption">Needs caption</option>
                     <option value="artwork">Needs artwork or video</option>
                 </select>
+
                 <select id="filterChannel" aria-label="Filter by channel">
                     <option value="">All channels</option>
                 </select>
+
                 <select id="filterCategory" aria-label="Filter by category">
                     <option value="">All categories</option>
                 </select>
@@ -106,16 +165,28 @@
             <!-- CALENDAR VIEW -->
             <div id="calendarView">
                 <div class="weekdays">
-                    <div>SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
+                    <div>SUN</div>
+                    <div>MON</div>
+                    <div>TUE</div>
+                    <div>WED</div>
+                    <div>THU</div>
+                    <div>FRI</div>
+                    <div>SAT</div>
                 </div>
+
                 <div class="days-grid" id="calendarDays"></div>
             </div>
 
             <!-- LIST VIEW -->
             <div id="listView" class="list-view hidden"></div>
 
+            <!-- FOOTER -->
             <div class="cal-footer">
-                <span class="hint"><i data-lucide="move"></i> Drag cards to move dates · Click to edit</span>
+                <span class="hint">
+                    <i data-lucide="move"></i>
+                    Drag cards to move dates · Click to edit
+                </span>
+
                 <div class="legend">
                     <span><b class="chip ok">C✓</b> Caption</span>
                     <span><b class="chip ok">A✓</b> Artwork or video</span>
@@ -125,10 +196,19 @@
         </section>
 
         <!-- MONTHLY OVERVIEW -->
-        <section class="accordion panel-overlay" data-acc="overview" role="dialog" aria-modal="true" aria-label="Monthly overview">
+        <section
+            class="accordion panel-overlay"
+            data-acc="overview"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Monthly overview"
+        >
             <button type="button" class="acc-head" aria-expanded="false">
                 <strong>Monthly overview</strong>
-                <span class="acc-sub">Channels, goals &amp; budget <i data-lucide="x"></i></span>
+                <span class="acc-sub">
+                    Channels, goals &amp; budget
+                    <i data-lucide="x"></i>
+                </span>
             </button>
 
             <div class="acc-body">
@@ -141,6 +221,7 @@
                             <strong>Media budget</strong>
                             <span>Planned paid media spend this month</span>
                         </div>
+
                         <div class="budget-input">
                             <select id="currencySelect" aria-label="Currency">
                                 <option value="₱">₱</option>
@@ -149,14 +230,23 @@
                                 <option value="€">€</option>
                                 <option value="£">£</option>
                             </select>
-                            <input type="text" id="budgetInput" inputmode="decimal" value="0.00" aria-label="Media budget">
+
+                            <input
+                                type="text"
+                                id="budgetInput"
+                                inputmode="decimal"
+                                value="0.00"
+                                aria-label="Media budget"
+                            >
                         </div>
                     </div>
 
                     <div class="goals-head">
                         <span>POSTS BY BUSINESS GOAL</span>
+
                         <button type="button" class="link-btn" id="manageGoalsBtn">
-                            <i data-lucide="pencil"></i> <span id="manageGoalsLabel">Manage goals</span>
+                            <i data-lucide="pencil"></i>
+                            <span id="manageGoalsLabel">Manage goals</span>
                         </button>
                     </div>
 
@@ -171,40 +261,70 @@
         </section>
 
         <!-- FEEDBACK & APPROVAL -->
-        <section class="accordion panel-overlay" data-acc="feedback" role="dialog" aria-modal="true" aria-label="Feedback and approval">
+        <section
+            class="accordion panel-overlay"
+            data-acc="feedback"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Feedback and approval"
+        >
             <button type="button" class="acc-head" aria-expanded="false">
                 <strong>Feedback &amp; approval</strong>
-                <span class="acc-sub">Review this month’s plan <i data-lucide="x"></i></span>
+                <span class="acc-sub">
+                    Review this month’s plan
+                    <i data-lucide="x"></i>
+                </span>
             </button>
 
             <div class="acc-body">
                 <div class="acc-inner">
 
-                    <p class="fb-intro">Add a calendar note here, or leave feedback on a post.</p>
+                    <p class="fb-intro">
+                        Add a calendar note here, or leave feedback on a post.
+                    </p>
 
                     <div class="field">
                         <label for="feedbackText">Your feedback</label>
-                        <textarea id="feedbackText" rows="3" placeholder="Add a note about this month’s content..."></textarea>
+                        <textarea
+                            id="feedbackText"
+                            rows="3"
+                            placeholder="Add a note about this month’s content..."
+                        ></textarea>
                     </div>
 
                     <div class="fb-actions">
                         <span class="help">Notes are saved on this device.</span>
-                        <button type="button" class="link-btn strong" id="addFeedbackBtn">Add feedback <i data-lucide="arrow-right"></i></button>
+
+                        <button type="button" class="link-btn strong" id="addFeedbackBtn">
+                            Add feedback
+                            <i data-lucide="arrow-right"></i>
+                        </button>
                     </div>
 
                     <div class="note-list" id="noteList"></div>
 
                     <div class="approve-block">
                         <h3>Client approval</h3>
-                        <p class="fb-intro" id="approveIntro">Record your approval for this month’s calendar.</p>
-                        <button type="button" class="btn-primary block" id="approveBtn"><i data-lucide="check"></i> Approve calendar</button>
+
+                        <p class="fb-intro" id="approveIntro">
+                            Record your approval for this month’s calendar.
+                        </p>
+
+                        <button type="button" class="btn-primary block" id="approveBtn">
+                            <i data-lucide="check"></i> Approve calendar
+                        </button>
+
                         <div class="approved-box hidden" id="approvedBox">
                             <i data-lucide="badge-check"></i>
+
                             <div>
                                 <strong>Calendar approved</strong>
                                 <span id="approvedText"></span>
                             </div>
-                            <button type="button" class="link-btn" id="revokeBtn">Revoke</button>
+
+                            <button type="button" class="link-btn" id="revokeBtn">
+                                Revoke
+                            </button>
                         </div>
                     </div>
 
@@ -224,10 +344,15 @@
                 <span class="eyebrow" id="modalEyebrow">ADD TO YOUR CALENDAR</span>
                 <h2 id="modalTitle">Create new content</h2>
             </div>
+
             <div class="modal-head-actions">
-                <!-- DISCUSSION ICON: appears only when editing an existing post -->
-                <a class="discuss-link hidden" id="discussLink" href="#"
-                   aria-label="Open discussion" title="Open discussion">
+                <a
+                    class="discuss-link hidden"
+                    id="discussLink"
+                    href="#"
+                    aria-label="Open discussion"
+                    title="Open discussion"
+                >
                     <i data-lucide="message-circle"></i>
                     <span class="review-badge" id="reviewBadge"></span>
                 </a>
@@ -243,9 +368,15 @@
 
                 <!-- LEFT COLUMN -->
                 <div class="col-left">
+
                     <div class="field">
                         <label for="fTitle">Content title</label>
-                        <input type="text" id="fTitle" placeholder="Give your content a title" maxlength="100">
+                        <input
+                            type="text"
+                            id="fTitle"
+                            placeholder="Give your content a title"
+                            maxlength="100"
+                        >
                     </div>
 
                     <div class="field-row">
@@ -253,6 +384,7 @@
                             <label for="fDate">Publish date</label>
                             <input type="date" id="fDate" required>
                         </div>
+
                         <div class="field">
                             <label for="fTime">Publish time</label>
                             <input type="time" id="fTime" value="09:00">
@@ -264,6 +396,7 @@
                             <label for="fCategory">Content category</label>
                             <select id="fCategory"></select>
                         </div>
+
                         <div class="field">
                             <label for="fGoal">Business goal</label>
                             <select id="fGoal"></select>
@@ -275,33 +408,62 @@
                             <label id="channelLabel">Channels</label>
                             <small id="channelCount">0 selected</small>
                         </div>
-                        <div class="channel-chips" id="channelList" role="group" aria-labelledby="channelLabel"></div>
+
+                        <div
+                            class="channel-chips"
+                            id="channelList"
+                            role="group"
+                            aria-labelledby="channelLabel"
+                        ></div>
                     </div>
 
                     <div class="field-row">
                         <div class="field">
-                            <label for="fBudget">Post budget <small>optional</small></label>
+                            <label for="fBudget">
+                                Post budget <small>optional</small>
+                            </label>
+
                             <div class="money-input">
                                 <span id="fBudgetCur">AUD</span>
-                                <input type="text" id="fBudget" inputmode="decimal" placeholder="0">
+                                <input
+                                    type="text"
+                                    id="fBudget"
+                                    inputmode="decimal"
+                                    placeholder="0"
+                                >
                             </div>
+
                             <p class="help">Planned paid spend for this post.</p>
                         </div>
+
                         <div></div>
                     </div>
 
                     <div class="field">
                         <div class="label-row">
                             <label for="fCaption">Caption</label>
-                            <button type="button" class="link-btn" id="copyCaptionBtn"><i data-lucide="copy"></i> Copy caption</button>
+
+                            <button type="button" class="link-btn" id="copyCaptionBtn">
+                                <i data-lucide="copy"></i> Copy caption
+                            </button>
                         </div>
-                        <p class="help top">A saved caption marks this asset as ready.</p>
-                        <textarea id="fCaption" rows="5" placeholder="Write the social caption here..."></textarea>
+
+                        <p class="help top">
+                            A saved caption marks this asset as ready.
+                        </p>
+
+                        <textarea
+                            id="fCaption"
+                            rows="5"
+                            placeholder="Write the social caption here..."
+                        ></textarea>
                     </div>
+
                 </div>
 
                 <!-- RIGHT COLUMN -->
                 <div class="col-right">
+
                     <label class="plain-label">Artwork</label>
 
                     <div class="art-preview" id="artPreview">
@@ -309,45 +471,89 @@
                             <i data-lucide="image"></i>
                             <span>No artwork added yet</span>
                         </div>
-                        <img id="artImg" alt="Artwork preview" class="hidden">
+
+                        <img
+                            id="artImg"
+                            alt="Artwork preview"
+                            class="hidden"
+                        >
                     </div>
 
-                    <input type="file" id="fArtwork" accept="image/png,image/jpeg,image/webp" hidden>
-                    <button type="button" class="btn-outline wide" id="uploadBtn"><i data-lucide="image"></i> <span id="uploadLabel">Upload artwork</span></button>
-                    <button type="button" class="link-btn danger hidden" id="removeArtBtn"><i data-lucide="trash-2"></i> Remove artwork</button>
+                    <input
+                        type="file"
+                        id="fArtwork"
+                        accept="image/png,image/jpeg,image/webp"
+                        hidden
+                    >
+
+                    <button type="button" class="btn-outline wide" id="uploadBtn">
+                        <i data-lucide="image"></i>
+                        <span id="uploadLabel">Upload artwork</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="link-btn danger hidden"
+                        id="removeArtBtn"
+                    >
+                        <i data-lucide="trash-2"></i> Remove artwork
+                    </button>
 
                     <p class="help">PNG, JPG or WebP · up to 2 MB</p>
 
-                    <label class="plain-label video-label" for="fVideo">Or a video link</label>
+                    <label class="plain-label video-label" for="fVideo">
+                        Or a video link
+                    </label>
+
                     <div class="video-input-wrap">
-                        <input type="url" id="fVideo"
-                            placeholder="https://youtube.com/watch?v=...">
+                        <input
+                            type="url"
+                            id="fVideo"
+                            placeholder="https://youtube.com/watch?v=..."
+                        >
                     </div>
-                    <p class="help">Add artwork, a video link, or both. One of the two is needed.</p>
+
+                    <p class="help">
+                        Add artwork, a video link, or both. One of the two is needed.
+                    </p>
 
                     <div class="note-box">
                         <i data-lucide="eye"></i>
-                        <span>A post is ready for review when it has a caption and either artwork or a video link.</span>
+                        <span>
+                            A post is ready for review when it has a caption
+                            and either artwork or a video link.
+                        </span>
                     </div>
 
                 </div>
             </div>
 
             <div class="modal-foot">
-                <button type="button" class="btn-danger hidden" id="deleteBtn"><i data-lucide="trash-2"></i> Delete</button>
+                <button type="button" class="btn-danger hidden" id="deleteBtn">
+                    <i data-lucide="trash-2"></i> Delete
+                </button>
+
                 <div class="spacer"></div>
-                <button type="button" class="btn-outline" id="cancelBtn">Cancel</button>
-                <button type="submit" class="btn-primary" id="saveBtn">Save content <i data-lucide="check"></i></button>
+
+                <button type="button" class="btn-outline" id="cancelBtn">
+                    Cancel
+                </button>
+
+                <button type="submit" class="btn-primary" id="saveBtn">
+                    Save content <i data-lucide="check"></i>
+                </button>
             </div>
         </form>
     </div>
 </div>
 
+<!-- EXISTING SCRIPTS -->
 <script src="../accounts.js"></script>
 <script src="../auth.js"></script>
 <script src="../notifications.js"></script>
 <script src="../sidebar.js"></script>
 <script src="review-bar.js"></script>
 <script src="calendar.js"></script>
+
 </body>
 </html>

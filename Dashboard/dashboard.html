@@ -6,9 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OnePoint | Dashboard</title>
 
+    <!-- Apply the saved theme before the page renders -->
+    <script src="../theme.js"></script>
+
     <link rel="stylesheet" href="../style.css">
     <link rel="stylesheet" href="dashboard.css">
     <link rel="stylesheet" href="../Clients/client.css">
+
+    <!-- Shared dark mode styles must load last -->
+    <link rel="stylesheet" href="../theme.css">
 
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -34,11 +40,35 @@
 
             <div class="header-actions">
 
-                <!-- LIVE DATE -->
                 <div class="live-date">
                     <i data-lucide="calendar-days"></i>
                     <span id="currentDate"></span>
                 </div>
+
+                <!-- DARK MODE BUTTON -->
+                <button
+                    type="button"
+                    class="theme-toggle"
+                    id="themeToggle"
+                    aria-label="Switch to dark mode"
+                    title="Dark mode"
+                    aria-pressed="false"
+                >
+                    <svg class="ico-moon" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+                    </svg>
+
+                    <svg class="ico-sun" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+                    </svg>
+                </button>
 
                 <!-- NOTIFICATION BUTTON -->
                 <span id="notifMount"></span>
@@ -63,7 +93,6 @@
 
             <div class="stats-grid">
 
-                <!-- TOTAL PROJECTS -->
                 <article class="stat-card">
                     <div class="stat-top">
                         <div class="stat-icon blue">
@@ -71,16 +100,13 @@
                         </div>
                         <span>Total Projects</span>
                     </div>
-
                     <h3>24</h3>
-
                     <div class="stat-note">
                         <span class="positive">↑ 12%</span>
                         vs. last month
                     </div>
                 </article>
 
-                <!-- IN PROGRESS -->
                 <article class="stat-card">
                     <div class="stat-top">
                         <div class="stat-icon orange">
@@ -88,16 +114,13 @@
                         </div>
                         <span>In Progress</span>
                     </div>
-
                     <h3>08</h3>
-
                     <div class="stat-note">
                         <span class="neutral">— 2</span>
                         from last month
                     </div>
                 </article>
 
-                <!-- COMPLETED -->
                 <article class="stat-card">
                     <div class="stat-top">
                         <div class="stat-icon green">
@@ -105,16 +128,13 @@
                         </div>
                         <span>Completed</span>
                     </div>
-
                     <h3>12</h3>
-
                     <div class="stat-note">
                         <span class="positive">↑ 8%</span>
                         vs. last month
                     </div>
                 </article>
 
-                <!-- UPCOMING TASKS -->
                 <article class="stat-card">
                     <div class="stat-top">
                         <div class="stat-icon purple">
@@ -122,9 +142,7 @@
                         </div>
                         <span>Upcoming Tasks</span>
                     </div>
-
                     <h3>06</h3>
-
                     <div class="stat-note">
                         Scheduled this week
                     </div>
@@ -177,7 +195,7 @@
 <script src="dashboard.js"></script>
 
 <script>
-    // ===== LIVE DATE =====
+    // LIVE DATE
     document.getElementById('currentDate').textContent =
         new Date().toLocaleDateString('en-US', {
             weekday: 'short',
@@ -186,8 +204,10 @@
             year: 'numeric'
         });
 
-    // ===== LUCIDE ICONS =====
-    lucide.createIcons();
+    // LUCIDE ICONS
+    if (window.lucide) {
+        lucide.createIcons();
+    }
 </script>
 
 </body>
