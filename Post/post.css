@@ -1,6 +1,7 @@
 /* =====================================================
    ONEPOINT — POST PAGE
-   Revision request card on top, post details below
+   Revision history card on the right, post details on the left
+   Light mode first, dark mode block at the bottom
 ===================================================== */
 
 :root {
@@ -163,8 +164,6 @@ button, textarea, input {
     font-size: 19px;
     line-height: 1;
 }
-
-/* Revision card on top, post details below */
 
 /* Left: post details. Right: revision request. */
 .po-grid {
@@ -903,4 +902,214 @@ label.po-btn {
     *, *::before, *::after {
         transition-duration: .01ms !important;
     }
+}
+
+/* =====================================================
+   DARK MODE — POST PAGE
+   Palette comes from theme.css (--dark-* variables).
+   Every selector starts with html[data-theme="dark"],
+   so light mode is untouched.
+===================================================== */
+
+html[data-theme="dark"] .po-body {
+    background: var(--dark-bg);
+    color: var(--dark-text);
+}
+
+/* Back button (post.js also injects a white background) */
+html[data-theme="dark"] .po-back {
+    background: var(--dark-surface);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+    box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+html[data-theme="dark"] .po-back:hover {
+    background: var(--dark-surface-2);
+    border-color: var(--dark-red);
+    color: var(--dark-red-hover);
+}
+
+/* Account button + menu */
+html[data-theme="dark"] .po-account > summary {
+    background: var(--dark-surface-2);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+html[data-theme="dark"] .po-account-pop {
+    background: var(--dark-surface);
+    border-color: var(--dark-border);
+    box-shadow: 0 14px 36px rgba(0,0,0,.6);
+}
+html[data-theme="dark"] .po-account-who { border-bottom-color: var(--dark-border); }
+html[data-theme="dark"] .po-account-who b { color: var(--dark-text); }
+html[data-theme="dark"] .po-account-who span { color: var(--dark-muted); }
+html[data-theme="dark"] .po-account-pop button { color: var(--dark-text); }
+html[data-theme="dark"] .po-account-pop button:hover {
+    background: #34343A;
+    color: var(--dark-red-hover);
+}
+
+/* Title, meta, chips */
+html[data-theme="dark"] .po-left h1 { color: var(--dark-text); }
+html[data-theme="dark"] .po-meta { color: var(--dark-muted); }
+html[data-theme="dark"] .po-chip {
+    background: var(--dark-surface-2);
+    border-color: var(--dark-border);
+    color: #D4D4D8;
+}
+
+/* Status badges */
+html[data-theme="dark"] .st-awaiting  { --bg-st: rgba(227,38,54,.16);  --fg-st: #FF8D9A; }
+html[data-theme="dark"] .st-revision  { --bg-st: rgba(245,158,11,.16); --fg-st: #FCD34D; }
+html[data-theme="dark"] .st-working   { --bg-st: #303036;              --fg-st: #C4C4CC; }
+html[data-theme="dark"] .st-scheduled { --bg-st: rgba(59,130,246,.18); --fg-st: #93C5FD; }
+html[data-theme="dark"] .st-done      { --bg-st: rgba(34,197,94,.16);  --fg-st: #86EFAC; }
+
+/* Artwork + cards */
+html[data-theme="dark"] .po-art {
+    background: #1C1C20;
+    border-color: var(--dark-border);
+}
+html[data-theme="dark"] .po-art-empty { color: var(--dark-muted); }
+
+html[data-theme="dark"] .po-card {
+    background: var(--dark-surface);
+    border-color: var(--dark-border);
+}
+html[data-theme="dark"] .po-card h2 { color: var(--dark-text); }
+html[data-theme="dark"] .po-caption { color: #D4D4D8; }
+html[data-theme="dark"] .po-caption em { color: var(--dark-muted); }
+html[data-theme="dark"] .po-details dt { color: var(--dark-muted); }
+html[data-theme="dark"] .po-details dd { color: var(--dark-text); }
+html[data-theme="dark"] .po-details a { color: var(--dark-red-hover); }
+
+/* Info / error notes */
+html[data-theme="dark"] .po-info {
+    background: #1C1C20;
+    color: var(--dark-muted);
+}
+html[data-theme="dark"] .po-err { color: var(--dark-red-hover); }
+html[data-theme="dark"] .po-notfound { color: var(--dark-muted); }
+
+/* Buttons */
+html[data-theme="dark"] .po-btn {
+    background: var(--dark-surface-2);
+    border-color: #3A3A42;
+    color: var(--dark-text);
+}
+html[data-theme="dark"] .po-btn:hover {
+    background: #34343A;
+    border-color: #45454D;
+}
+html[data-theme="dark"] .po-btn.primary {
+    background: var(--dark-red);
+    border-color: var(--dark-red);
+    color: #fff;
+}
+html[data-theme="dark"] .po-btn.primary:hover {
+    background: var(--dark-red-hover);
+    border-color: var(--dark-red-hover);
+}
+html[data-theme="dark"] .po-btn.ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--dark-muted);
+}
+html[data-theme="dark"] .po-btn.ghost:hover { color: var(--dark-red-hover); }
+
+/* Video card (theme.css colors all links red, so force white) */
+html[data-theme="dark"] .po-video {
+    background: #0F0F11;
+    border: 1px solid var(--dark-border);
+    color: #fff;
+}
+html[data-theme="dark"] .po-video-label { color: #fff; }
+
+/* Edit form */
+html[data-theme="dark"] .po-field label,
+html[data-theme="dark"] .po-edit > label { color: var(--dark-muted); }
+
+html[data-theme="dark"] .po-edit input[type="text"],
+html[data-theme="dark"] .po-edit input[type="date"],
+html[data-theme="dark"] .po-edit input[type="time"],
+html[data-theme="dark"] .po-edit input[type="url"],
+html[data-theme="dark"] .po-edit input[type="number"],
+html[data-theme="dark"] .po-edit textarea,
+html[data-theme="dark"] .po-card textarea {
+    background-color: #1C1C20;
+    border-color: #414149;
+    color: var(--dark-text);
+}
+html[data-theme="dark"] .po-edit input:focus,
+html[data-theme="dark"] .po-edit textarea:focus,
+html[data-theme="dark"] .po-card textarea:focus {
+    background-color: #25252B;
+    border-color: var(--dark-red);
+    box-shadow: 0 0 0 3px rgba(227,38,54,.16);
+}
+html[data-theme="dark"] .po-edit input::placeholder { color: #777780; }
+
+html[data-theme="dark"] .po-check {
+    background: var(--dark-surface-2);
+    border-color: #3A3A42;
+    color: var(--dark-text);
+}
+html[data-theme="dark"] .po-check:hover { border-color: var(--dark-red); }
+
+/* Revision history card */
+html[data-theme="dark"] .po-revision {
+    background: var(--dark-surface);
+    border-color: var(--dark-border);
+}
+html[data-theme="dark"] .po-rev-top,
+html[data-theme="dark"] .po-rev-foot { border-color: var(--dark-border); }
+
+html[data-theme="dark"] .po-rev-ico {
+    background: rgba(227,38,54,.16);
+    color: var(--dark-red-hover);
+}
+html[data-theme="dark"] .po-revision.done .po-rev-ico {
+    background: rgba(34,197,94,.16);
+    color: #86EFAC;
+}
+html[data-theme="dark"] .po-rev-top h2 { color: var(--dark-text); }
+html[data-theme="dark"] .po-rev-top p { color: var(--dark-muted); }
+
+html[data-theme="dark"] .po-rev-list::-webkit-scrollbar-thumb { background: #45454D; }
+
+html[data-theme="dark"] .po-rev-item {
+    background: rgba(227,38,54,.10);
+    border-color: #563039;
+}
+html[data-theme="dark"] .po-rev-item.done {
+    background: rgba(34,197,94,.08);
+    border-color: rgba(34,197,94,.28);
+}
+html[data-theme="dark"] .po-rev-item.withdrawn {
+    background: #1C1C20;
+    border-color: var(--dark-border);
+}
+html[data-theme="dark"] .po-rev-item-head { color: var(--dark-muted); }
+html[data-theme="dark"] .po-rev-who { color: var(--dark-text); }
+html[data-theme="dark"] .po-rev-text { color: var(--dark-text); }
+html[data-theme="dark"] .po-rev-item.withdrawn .po-rev-text { color: var(--dark-muted); }
+html[data-theme="dark"] .po-rev-item-foot { color: var(--dark-muted); }
+
+html[data-theme="dark"] .po-rev-more {
+    background: rgba(255,255,255,.04);
+    border-left-color: var(--dark-red);
+    color: #D4D4D8;
+}
+html[data-theme="dark"] .po-rev-more time { color: var(--dark-muted); }
+
+html[data-theme="dark"] .po-rev-badge.wait { background: rgba(245,158,11,.16); color: #FCD34D; }
+html[data-theme="dark"] .po-rev-badge.ok   { background: rgba(34,197,94,.16);  color: #86EFAC; }
+html[data-theme="dark"] .po-rev-badge.off  { background: #38383F; color: #C4C4CC; }
+html[data-theme="dark"] .po-rev-status { color: var(--dark-text); }
+
+/* Toast */
+html[data-theme="dark"] .po-toast {
+    background: #2C2C32;
+    border: 1px solid #45454D;
+    color: var(--dark-text);
 }

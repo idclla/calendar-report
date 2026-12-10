@@ -431,3 +431,234 @@ html[data-theme="dark"] * {
         color: #222 !important;
     }
 }
+
+/* ---------- Notification bell: works on every page ---------- */
+html[data-theme] .nf-btn {
+    background: var(--op-surface) !important;
+    border-color: var(--op-line) !important;
+    color: var(--op-text-2) !important;
+}
+
+html[data-theme] .nf-btn:hover,
+html[data-theme] .nf-btn[aria-expanded="true"] {
+    border-color: var(--primary) !important;
+    color: var(--op-primary-hover) !important;
+}
+
+html[data-theme] .nf-badge {
+    background: var(--primary) !important;
+    color: #fff !important;
+}
+
+html[data-theme] .nf-pop {
+    background: var(--op-surface) !important;
+    border-color: var(--op-line) !important;
+}
+
+/* ---------- Notification popup: rows and text on every page ---------- */
+html[data-theme] .nf-pop {
+    background: var(--op-surface) !important;
+    border-color: var(--op-line) !important;
+    color: var(--text) !important;
+    box-shadow: var(--op-shadow) !important;
+}
+
+html[data-theme] .nf-head {
+    background: var(--op-surface) !important;
+    border-bottom-color: var(--op-line) !important;
+}
+
+html[data-theme] .nf-head strong { color: var(--text) !important; }
+html[data-theme] .nf-all { color: var(--op-primary-hover) !important; }
+html[data-theme] .nf-all:disabled { color: var(--op-muted) !important; }
+
+html[data-theme] .nf-list { background: var(--op-surface) !important; }
+
+html[data-theme] .nf-item {
+    background: var(--op-surface) !important;
+    border-bottom-color: var(--op-line) !important;
+}
+
+html[data-theme] .nf-item:hover { background: var(--op-hover) !important; }
+
+html[data-theme] .nf-item.unread { background: var(--op-primary-soft) !important; }
+
+html[data-theme] .nf-item.unread::before { background: var(--primary) !important; }
+
+html[data-theme] .nf-title { color: var(--text) !important; }
+html[data-theme] .nf-msg   { color: var(--op-text-2) !important; }
+html[data-theme] .nf-meta  { color: var(--op-muted) !important; }
+html[data-theme] .nf-empty { color: var(--op-muted) !important; }
+
+/* popup scrollbar */
+html[data-theme] .nf-list { scrollbar-color: var(--op-line) transparent; }
+html[data-theme] .nf-list::-webkit-scrollbar { width: 8px; }
+html[data-theme] .nf-list::-webkit-scrollbar-thumb {
+    background: var(--op-line);
+    border-radius: 8px;
+}
+
+/* Solid version of the red tint, for backgrounds that sit over other content */
+html[data-theme] {
+    --op-primary-tint: color-mix(in srgb, var(--primary) 12%, var(--op-surface));
+}
+
+html[data-theme] .nf-item.unread {
+    background: var(--op-primary-tint) !important;
+}
+
+/* Make sure the popup itself is always opaque */
+html[data-theme] .nf-pop,
+html[data-theme] .nf-list,
+html[data-theme] .nf-head {
+    background-color: var(--op-surface) !important;
+}
+
+/* ---------- Notification popup: SOLID colors per theme ---------- */
+
+/* LIGHT */
+html[data-theme="light"] .nf-pop,
+html[data-theme="light"] .nf-head,
+html[data-theme="light"] .nf-list,
+html[data-theme="light"] .nf-item {
+    background: #fffafa !important;
+}
+html[data-theme="light"] .nf-pop {
+    border-color: #e6dede !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .14) !important;
+}
+html[data-theme="light"] .nf-head,
+html[data-theme="light"] .nf-item { border-bottom-color: #eee4e4 !important; }
+html[data-theme="light"] .nf-item:hover { background: #f6eeee !important; }
+html[data-theme="light"] .nf-item.unread { background: #fdeaec !important; }
+html[data-theme="light"] .nf-item.unread::before { background: #e32636 !important; }
+html[data-theme="light"] .nf-head strong,
+html[data-theme="light"] .nf-title { color: #000000 !important; }
+html[data-theme="light"] .nf-msg { color: #3a3a3a !important; }
+html[data-theme="light"] .nf-meta,
+html[data-theme="light"] .nf-empty { color: #7a7272 !important; }
+html[data-theme="light"] .nf-all { color: #c41f2d !important; }
+html[data-theme="light"] .nf-all:disabled { color: #a89f9f !important; }
+
+/* DARK */
+html[data-theme="dark"] .nf-pop,
+html[data-theme="dark"] .nf-head,
+html[data-theme="dark"] .nf-list,
+html[data-theme="dark"] .nf-item {
+    background: #0d0a0a !important;
+}
+html[data-theme="dark"] .nf-pop {
+    border-color: #2a2424 !important;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, .7) !important;
+}
+html[data-theme="dark"] .nf-head,
+html[data-theme="dark"] .nf-item { border-bottom-color: #231e1e !important; }
+html[data-theme="dark"] .nf-item:hover { background: #171212 !important; }
+html[data-theme="dark"] .nf-item.unread { background: #240c0f !important; }
+html[data-theme="dark"] .nf-item.unread::before { background: #d91c2c !important; }
+html[data-theme="dark"] .nf-head strong,
+html[data-theme="dark"] .nf-title { color: #ffffff !important; }
+html[data-theme="dark"] .nf-msg { color: #d6d0d0 !important; }
+html[data-theme="dark"] .nf-meta,
+html[data-theme="dark"] .nf-empty { color: #9a9090 !important; }
+html[data-theme="dark"] .nf-all { color: #ff6b77 !important; }
+html[data-theme="dark"] .nf-all:disabled { color: #5f5656 !important; }
+
+/* ---------- Header controls: one consistent style ---------- */
+html[data-theme] .theme-toggle,
+html[data-theme] .nf-btn {
+    width: 38px !important;
+    height: 38px !important;
+    padding: 0 !important;
+    display: grid !important;
+    place-items: center !important;
+    border: 1px solid var(--op-line) !important;
+    border-radius: 10px !important;
+    background: var(--op-surface) !important;
+    color: var(--op-text-2) !important;
+    box-shadow: none !important;
+    transition: border-color .15s, color .15s;
+}
+
+html[data-theme] .theme-toggle svg,
+html[data-theme] .nf-btn svg {
+    width: 17px !important;
+    height: 17px !important;
+}
+
+/* hover / open state: red accent, same for both buttons */
+html[data-theme] .theme-toggle:hover,
+html[data-theme] .nf-btn:hover,
+html[data-theme] .nf-btn[aria-expanded="true"] {
+    border-color: var(--primary) !important;
+    color: var(--op-primary-hover) !important;
+    background: var(--op-surface) !important;
+}
+
+/* no browser focus ring or white outline after clicking */
+html[data-theme] .nf-btn:focus,
+html[data-theme] .theme-toggle:focus {
+    outline: none !important;
+}
+html[data-theme] .nf-btn:focus-visible,
+html[data-theme] .theme-toggle:focus-visible {
+    outline: 2px solid var(--primary) !important;
+    outline-offset: 2px;
+}
+
+/* date box + avatar on the same border and surface */
+html[data-theme] .live-date {
+    border: 1px solid var(--op-line) !important;
+    background: var(--op-surface) !important;
+}
+html[data-theme] .avatar,
+html[data-theme] .cal-account > summary {
+    border: 1px solid var(--op-line);
+    background: var(--op-surface-2) !important;
+    color: var(--text) !important;
+}
+
+/* ---------- Discussion button + badge (calendar modal header) ---------- */
+
+/* LIGHT */
+html[data-theme="light"] .discuss-link {
+    background: #fffafa !important;
+    border: 1px solid #e6dede !important;
+    color: #555555 !important;
+}
+html[data-theme="light"] .discuss-link:hover {
+    background: #fdeaec !important;
+    border-color: #e32636 !important;
+    color: #e32636 !important;
+}
+html[data-theme="light"] .discuss-link .review-badge {
+    background: #e32636 !important;
+    border: 2px solid #fffafa !important;
+    color: #ffffff !important;
+}
+
+/* DARK */
+html[data-theme="dark"] .discuss-link {
+    background: #1a1414 !important;
+    border: 1px solid #2f2828 !important;
+    color: #d6d0d0 !important;
+}
+html[data-theme="dark"] .discuss-link:hover {
+    background: #240c0f !important;
+    border-color: #d91c2c !important;
+    color: #ff6b77 !important;
+}
+html[data-theme="dark"] .discuss-link .review-badge {
+    background: #d91c2c !important;
+    border: 2px solid #050000 !important;
+    color: #ffffff !important;
+}
+
+/* Close (X) button, same family */
+html[data-theme="light"] .close-btn { background: #efe8e8 !important; color: #3a3a3a !important; }
+html[data-theme="light"] .close-btn:hover { background: #e32636 !important; color: #fff !important; }
+html[data-theme="dark"] .close-btn { background: #1a1414 !important; color: #d6d0d0 !important; }
+html[data-theme="dark"] .close-btn:hover { background: #d91c2c !important; color: #fff !important; }
+
+/* Hide the badge when there are no new messages */
+html[data-theme] .discuss-link .review-badge:empty { display: none !important; }
