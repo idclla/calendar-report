@@ -1,5 +1,8 @@
-/* Dashboard: account menu (change password, sign out), client cards, and Add client.
-   Reads and writes the same data as the rest of the app (localStorage "cc-portal-v2").
+/* Dashboard: account menu (change password, sign out), overview numbers, client cards, and Add client.
+   Client accounts live in localStorage "cc-portal-v2".
+   Each client's calendar is saved under its own keys (the same ones the calendar and the client portal use):
+     onepoint-content-items:<clientId>      the posts
+     onepoint-content-approvals:<clientId>  one approval per month
    Wrapped in a function so its names can't clash with sidebar.js or other scripts.
    Styles for the menu and pop-up forms are injected from here, so no extra CSS is needed. */
 (() => {
@@ -11,12 +14,14 @@
     const BUDGET_URL = '';   // no Budget page yet. Set a path here and the "Budget & goals" button appears.
 
     const DATA_KEY = 'cc-portal-v2';
-    const DONE_STATUSES = ['approved', 'published', 'done'];
+    const ITEMS_KEY = id => 'onepoint-content-items:' + id;
+    const APPROVAL_KEY = id => 'onepoint-content-approvals:' + id;
     const ROLE_LABEL = { admin: 'Administrator', exec: 'Executive', pm: 'Project manager', client: 'Client' };
 
     const $ = (s, e = document) => e.querySelector(s);
     const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const icons = () => { if (window.lucide) window.lucide.createIcons(); };
+    const two = n => String(n).padStart(2, '0');
 
     /* Who is signed in. Anyone who isn't (admins included, they have their own page) is sent to the login page. */
     const me = typeof Auth !== 'undefined' ? Auth.requireRole(['pm', 'exec'], LOGIN_URL) : null;
@@ -29,11 +34,17 @@
     function saveData(data) {
         try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); return true; } catch (e) { return false; }
     }
+    function readJSON(key, fallback) {
+        try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
+    }
 
     /* ========================================
-       STYLES (menu + pop-up forms)
+       STYLES (menu + pop-up forms + overview grid)
     ======================================== */
     const CSS = `
+.stats-grid{grid-template-columns:repeat(3,1fr)}
+@media(max-width:800px){.stats-grid{grid-template-columns:1fr}}
+.client-chips{flex-wrap:wrap}
 .account{position:relative}
 .account>summary{list-style:none;cursor:pointer;user-select:none}
 .account>summary::-webkit-details-marker{display:none}
@@ -185,25 +196,93 @@
     }
 
     /* ========================================
-       CLIENT CARDS
+       CALENDAR NUMBERS (read from each client's saved calendar)
     ======================================== */
 
-    /* Progress = share of the client's content posts that are approved or published. */
-    function clientStats(client, posts) {
-        const mine = posts.filter(p => p.clientId === client.id && p.type !== 'activity');
-        const done = mine.filter(p => DONE_STATUSES.includes(p.status)).length;
-        const count = status => mine.filter(p => p.status === status).length;
+    /* A post is complete once it has a caption and either artwork or a video link (same rule as the calendar). */
+    const isReady = item => !!(item.caption && item.caption.trim()) && !!(item.artwork || item.videoUrl);
+    /* A revision request is "current" only while it is still waiting for the PM:
+       not marked as revised (resolvedAt / revisedAt / resolved) and not withdrawn by the client. */
+    const isOpenRevision = c => c.kind === 'revision' && !c.resolvedAt && !c.revisedAt && !c.resolved && !c.withdrawnAt;
+    /* Only the latest request on a post counts, so earlier revised requests never add to the number. */
+    const needsRevision = item => {
+        const last = (item.comments || []).filter(c => c.kind === 'revision').pop();
+        return !!last && isOpenRevision(last);
+    };
+
+    /* One client's numbers:
+       total        all content created
+       complete     posts that have a caption and artwork or video
+       incomplete   total - complete
+       revisions    posts whose latest revision request is still waiting (not marked as revised, not withdrawn)
+       awaiting     calendars (months) sent to the client and not approved yet
+       approved     calendars (months) the client approved
+       approvedNow  approved calendars for the current month */
+    function clientStats(client) {
+        const raw = readJSON(ITEMS_KEY(client.id), []);
+        const items = Array.isArray(raw) ? raw : [];
+        const approvals = readJSON(APPROVAL_KEY(client.id), {}) || {};
+
+        const total = items.length;
+        const complete = items.filter(isReady).length;
+        const revisions = items.filter(needsRevision).length;
+
+        /* group posts by month ("2026-12") and work out each month's status like the client portal does */
+        const months = {};
+        items.forEach(i => {
+            const mk = (i.date || '').slice(0, 7);
+            if (mk) (months[mk] = months[mk] || []).push(i);
+        });
+        const thisMonth = new Date().toISOString().slice(0, 7);
+        let awaiting = 0, approved = 0, approvedNow = 0;
+        Object.keys(months).forEach(mk => {
+            if (!months[mk].every(isReady)) return;          // still being prepared
+            const a = approvals[mk];
+            if (a && a.status === 'approved') { approved++; if (mk === thisMonth) approvedNow++; }
+            else if (a && a.status === 'submitted') awaiting++;
+        });
+
         return {
-            total: mine.length,
-            done,
-            pct: mine.length ? Math.round(done / mine.length * 100) : 0,
-            pending: count('pending'),
-            revisions: count('revision')
+            total, complete, incomplete: total - complete,
+            pct: total ? Math.round(complete / total * 100) : 0,
+            revisions, awaiting, approved, approvedNow
         };
     }
 
-    function clientCard(client, posts) {
-        const s = clientStats(client, posts);
+    /* The clients this person is allowed to see */
+    function visibleClients(data) {
+        let clients = Array.isArray(data.clients) ? data.clients : [];
+        if (me.role === 'client') clients = clients.filter(c => c.id === me.id);   // clients only ever see themselves
+        if (me.role === 'pm') clients = clients.filter(c => c.pmId === me.id);     // project managers only see their own clients
+        return clients;
+    }
+
+    /* ========================================
+       OVERVIEW: total clients, calendars awaiting approval, calendars approved
+    ======================================== */
+    function renderOverview(clients) {
+        let awaiting = 0, approved = 0, approvedNow = 0;
+        clients.forEach(c => {
+            const s = clientStats(c);
+            awaiting += s.awaiting;
+            approved += s.approved;
+            approvedNow += s.approvedNow;
+        });
+
+        const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+        set('statClients', two(clients.length));
+        set('statClientsNote', me.role === 'pm' ? 'Under your management' : 'Across all project managers');
+        set('statAwaiting', two(awaiting));
+        set('statAwaitingNote', 'Waiting for client approval');
+        set('statApproved', two(approved));
+        set('statApprovedNote', `${approvedNow} for this month`);
+    }
+
+    /* ========================================
+       CLIENT CARDS
+    ======================================== */
+    function clientCard(client) {
+        const s = clientStats(client);
         const name = client.name || '';
         const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
         const q = '?client=' + encodeURIComponent(client.id);
@@ -224,9 +303,9 @@
             <p class="client-contact${contact ? '' : ' empty'}">${contact || 'No contact details'}</p>
 
             <div class="client-chips">
-                <span><b>${s.pending}</b> pending</span>
-                <span><b>${s.revisions}</b> revisions</span>
-                <span><b>${s.total}</b> posts</span>
+                <span title="Total content created"><b>${s.total}</b> content</span>
+                <span title="Open revision requests"><b>${s.revisions}</b> revisions</span>
+                <span title="Content missing a caption or artwork/video"><b>${s.incomplete}</b> incomplete</span>
             </div>
 
             <div class="client-progress">
@@ -235,7 +314,7 @@
                     <div class="progress-fill" style="width:${s.pct}%"></div>
                 </div>
                 <div class="progress-caption">
-                    <span>${s.done} of ${s.total} posts approved</span>
+                    <span>${s.complete} of ${s.total} content complete</span>
                     <span>${s.pct}%</span>
                 </div>
             </div>
@@ -253,16 +332,14 @@
         const grid = document.getElementById('clientGrid');
         if (!grid) return;
 
-        const data = loadData();
-        let clients = Array.isArray(data.clients) ? data.clients : [];
-        if (me.role === 'client') clients = clients.filter(c => c.id === me.id);   // clients only ever see themselves
-        if (me.role === 'pm') clients = clients.filter(c => c.pmId === me.id);     // project managers only see their own clients
-        const posts = Array.isArray(data.posts) ? data.posts : [];
+        const clients = visibleClients(loadData());
         const q = ($('#clientSearch')?.value || '').trim().toLowerCase();
         const shown = clients.filter(c => (c.name || '').toLowerCase().includes(q));
 
+        try { renderOverview(clients); } catch (err) { console.error('Could not fill the overview:', err); }
+
         grid.innerHTML = shown.length
-            ? shown.map(c => clientCard(c, posts)).join('')
+            ? shown.map(c => clientCard(c)).join('')
             : `<p class="client-empty">${clients.length ? 'No clients match your search.' : (me.role === 'pm' ? 'No clients yet. Use “Add client” to create the first one.' : 'No clients yet.')}</p>`;
         icons();
     }
@@ -418,8 +495,10 @@
     document.addEventListener('input', e => {
         if (e.target.id === 'clientSearch') renderClients();
     });
-    /* Keep the cards current if another tab changes the data */
-    window.addEventListener('storage', e => { if (e.key === DATA_KEY) renderClients(); });
+    /* Keep the numbers current if another tab changes the accounts or a client's calendar */
+    window.addEventListener('storage', e => {
+        if (e.key === DATA_KEY || (e.key || '').startsWith('onepoint-content-')) renderClients();
+    });
 
     /* Only project managers add clients (admins do it from the admin page) */
     if (me.role !== 'pm') { const b = $('#addClientBtn'); if (b) b.style.display = 'none'; }

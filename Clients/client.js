@@ -88,13 +88,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (a && a.status === 'submitted') return 'awaiting';
         return 'working';   // not sent by the project manager yet
     }
-    // A post's calendar colour follows its month
+    // A post whose date has passed counts as posted. Posted content can't be revised anymore.
+    function isPosted(item) { return (item.date || '') < toDateStr(new Date()); }
+
+    // A post's calendar colour: done | revision | revised | scheduled
+    //   done      = the post date is before today (always green, whatever happened with revisions)
+    //   revision  = upcoming post with an open revision request from the client
+    //   revised   = upcoming post whose revision request the PM marked as revised
+    //   scheduled = everything else that is still to come
     function reviewState(item) {
-        if (!isReady(item)) return 'working';
-        const s = monthStatus(item.date.slice(0, 7));
-        if (s === 'approved') return item.date >= toDateStr(new Date()) ? 'scheduled' : 'done';
-        if (s === 'awaiting') return 'awaiting';
-        return 'working';
+        if (item.date < toDateStr(new Date())) return 'done';
+        if (openRevision(item)) return 'revision';
+        if ((item.comments || []).some(c => c.kind === 'revision' && c.resolvedAt)) return 'revised';
+        return 'scheduled';
     }
 
     let toastTimer;
@@ -190,6 +196,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const hit = Object.keys(BRANDS).find(b => k.includes(b));
         return hit ? BRANDS[hit] : { bg: '#6b7280', glyph: String(name).charAt(0).toUpperCase() };
     }
+    // Small round platform icons for the calendar pills, and icon + name chips for the post window
+    function channelIcons(channels) {
+        return (channels || []).map(c => {
+            const b = brandOf(c);
+            return `<span class="cl-ch" style="background:${b.bg}" title="${esc(c)}">${esc(b.glyph)}</span>`;
+        }).join('');
+    }
+    function channelChips(channels) {
+        return (channels || []).map(c => {
+            const b = brandOf(c);
+            return `<span class="cl-chip"><span class="cl-ch" style="background:${b.bg}">${esc(b.glyph)}</span>${esc(c)}</span>`;
+        }).join('') || 'None';
+    }
     const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
     function whenLabel(iso) {
         const d = new Date(iso), t = new Date();
@@ -200,7 +219,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const ICON_DOC = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V8h4.5L13 3.5zM8 12h8v1.5H8V12zm0 3.5h8V17H8v-1.5z"/></svg>';
-    const ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>';
+    const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg>';
     const ICON_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" stroke-linecap="round"/></svg>';
     const ICON_PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
     const ICON_CAL = `<svg viewBox="0 0 150 140" aria-hidden="true">
@@ -227,6 +246,10 @@ document.addEventListener('DOMContentLoaded', () => {
         // this month's plan
         const month = items.filter(i => (i.date || '').startsWith(mk));
         const pill = PILLS[monthStatus(mk)];
+
+        // dashboard counters
+        const postedCount = month.filter(i => i.date < todayStr).length;           // post date is before today
+        const pendingRevisions = items.filter(i => !isPosted(i) && openRevision(i)).length; // open requests on posts not yet posted, all months
 
         // posts per platform
         const byChannel = {};
@@ -259,8 +282,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
             </div>
             <div class="cl-dash-tiles">
-                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_DOC}</span><div><b>${month.length}</b><span>Planned contents</span></div></div>
-                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_SHARE}</span><div><b>${channels.length}</b><span>Social platforms</span></div></div>
+                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_DOC}</span><div><b>${month.length}</b><span>Total content</span></div></div>
+                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_CHECK}</span><div><b>${postedCount}</b><span>Already posted</span></div></div>
+                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_PENCIL}</span><div><b>${pendingRevisions}</b><span>Pending revisions</span></div></div>
             </div>
         </div>
 
@@ -367,7 +391,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const cls = ['cl-cell', d.getMonth() !== viewMonth ? 'muted' : '', ds === todayStr ? 'today' : ''].filter(Boolean).join(' ');
             const pills = items.filter(it => it.date === ds)
                 .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
-                .map(it => `<button type="button" class="cl-pill st-${reviewState(it)}" data-post="${esc(it.id)}" title="${esc(it.title || 'Untitled content')}"><span>${esc(it.title || 'Untitled content')}</span></button>`)
+                .map(it => `<button type="button" class="cl-pill st-${reviewState(it)}" data-post="${esc(it.id)}" title="${esc(it.title || 'Untitled content')}"><span>${esc(it.title || 'Untitled content')}</span><span class="cl-chs">${channelIcons(it.channels)}</span></button>`)
                 .join('');
             html += `<div class="${cls}"><span class="cl-num">${d.getDate()}</span><div class="cl-ev">${pills}</div></div>`;
         }
@@ -404,6 +428,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const title = item.title || 'Untitled content';
         const channels = (item.channels || []).join(', ') || 'None';
+
+        // Posted content can't be revised anymore, so the form is replaced by a short notice.
+        const posted = isPosted(item);
+        const postedNotice = `
+                    <section class="cl-rev">
+                        <div class="cl-rev-head">
+                            <span class="cl-rev-ico">${ICON_CHECK}</span>
+                            <div>
+                                <h3>Already posted</h3>
+                                <p>This post’s date (${esc(prettyDate(item.date))}) has passed, so revisions can no longer be requested.</p>
+                            </div>
+                        </div>
+                    </section>`;
 
         // One open request per post. While it is open the client can add details or withdraw it.
         const open = openRevision(item);
@@ -443,7 +480,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <span class="cl-rev-ico">${ICON_PENCIL}</span>
                             <div>
                                 <h3>Request a Revision</h3>
-                                <p>Instead of opening a discussion, you can request changes directly for this post. Your Project Manager will be notified right away.</p>
+                                <p>Please specify the changes you'd like to make.</p>
                             </div>
                         </div>
                         ${revStatus}
@@ -477,13 +514,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="cl-caption">${item.caption && item.caption.trim() ? esc(item.caption) : '<em>No caption yet</em>'}</div>
                     ${item.caption && item.caption.trim() ? '<button type="button" class="cl-btn cl-copy" data-copy>Copy caption</button>' : ''}
                     <dl class="cl-meta">
-                        <div><dt>Channels</dt><dd>${esc(channels)}</dd></div>
+                        <div><dt>${posted ? 'Posted on' : 'Channels'}</dt><dd class="cl-chips">${channelChips(item.channels)}</dd></div>
                         <div><dt>Category</dt><dd>${esc(item.category || '—')}</dd></div>
                         <div><dt>Goal</dt><dd>${esc(item.goal || '—')}</dd></div>
                     </dl>
                 </div>
                 <div class="cl-col-b">
-                    ${revSection}
+                    ${posted ? postedNotice : revSection}
                 </div>
             </div>
         </div>`;
@@ -498,10 +535,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const id = openId;
         if (!id) return;
 
+        // posted content can't receive new revision requests or additions
+        const current = loadItems().find(i => i.id === id);
+        const locked = !!current && isPosted(current);
+
         if (e.target.closest('[data-copy]')) {
             const item = loadItems().find(i => i.id === id);
             if (item && navigator.clipboard) navigator.clipboard.writeText(item.caption).then(() => toast('Caption copied.'), () => toast('Couldn’t copy the caption.'));
         } else if (e.target.closest('[data-send]')) {
+            if (locked) { toast('This post has already been posted, so it can’t be revised.'); refresh(); return; }
             const box = $('cmText');
             const text = box.value.trim();
             if (!text) { box.focus(); return; }
@@ -516,6 +558,7 @@ document.addEventListener('DOMContentLoaded', () => {
             box.value = '';
             toast('Revision request sent. Your project manager has been notified.');
         } else if (e.target.closest('[data-add]')) {
+            if (locked) { toast('This post has already been posted, so it can’t be revised.'); refresh(); return; }
             const box = $('cmAdd');
             const text = box.value.trim();
             if (!text) { box.focus(); return; }
