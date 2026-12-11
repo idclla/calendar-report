@@ -145,9 +145,19 @@ document.addEventListener('DOMContentLoaded', () => {
     let openId = null;             // the post window that is open
 
     // "You approved..." banner: shown for a few seconds, then hidden until the approval changes
-    const dismissedApprovals = new Set();   // months whose approved banner has already been hidden
-    let approvalTimer = null;               // the 5 second timer
-    let approvalTimerKey = null;            // which month that timer belongs to
+    // "You approved..." banner: only shown immediately after clicking Approve.
+// Previously approved months stay hidden when the client reopens or refreshes the page.
+const dismissedApprovals = new Set();
+
+// Hide banners for approvals that were already saved before this page opened.
+Object.entries(loadApprovals()).forEach(([month, approval]) => {
+    if (approval && approval.status === 'approved') {
+        dismissedApprovals.add(month);
+    }
+});
+
+let approvalTimer = null;
+let approvalTimerKey = null;          // which month that timer belongs to
     function clearApprovalTimer() {
         clearTimeout(approvalTimer);
         approvalTimer = null;
