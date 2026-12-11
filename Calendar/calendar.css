@@ -2808,3 +2808,12 @@ html[data-theme="dark"] .mp-month.selected.has::after {
 .content-card.compact .card-title { padding-right: 82px; line-height: 20px; }
 .content-card.compact .card-status { top: 50%; right: 4px; transform: translateY(-50%); }
 .content-card.compact .card-copy { width: 18px; height: 18px; }
+
+/* No bouncing when dragging and dropping */
+.day-cell,
+.content-card { animation: none !important; }
+
+.content-card:hover,
+.content-card.dragging,
+.content-card:hover .chip,
+.day-cell:hover .day-num { transform: none !important; }

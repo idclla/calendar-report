@@ -167,29 +167,31 @@
 
             <div class="cl-approval" id="clApproval"></div>
 
-            <div class="cl-toolbar">
-                <div class="cl-legend" aria-label="Colour guide">
-                    <span><i class="st-awaiting"></i> Awaiting your approval</span>
-                    <span><i class="st-working"></i> Being worked on</span>
-                    <span><i class="st-scheduled"></i> Scheduled</span>
-                    <span><i class="st-done"></i> Done</span>
-                </div>
-
-                <div class="cl-cal-nav">
-                    <button type="button" class="cl-icon" id="clPrev" aria-label="Previous month">‹</button>
-                    <h2 id="clMonth"></h2>
-                    <button type="button" class="cl-icon" id="clNext" aria-label="Next month">›</button>
-                    <button type="button" class="cl-btn" id="clToday-btn">Today</button>
-                </div>
-            </div>
-
             <div class="cl-cal">
+                <div class="cl-toolbar">
+                    <div class="cl-cal-nav">
+                        <button type="button" class="cl-icon" id="clPrev" aria-label="Previous month">‹</button>
+                        <h2 id="clMonth"></h2>
+                        <button type="button" class="cl-icon" id="clNext" aria-label="Next month">›</button>
+                        <button type="button" class="cl-btn" id="clToday-btn">Today</button>
+                    </div>
+                </div>
                 <div class="cl-weekdays">
                     <div>SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
                 </div>
                 <div class="cl-days" id="clDays"></div>
+                <div class="cl-foot">
+                    <span>Click a post to view it</span>
+                    <div class="cl-legend">
+                        <span><i class="st-awaiting"></i> Awaiting your approval</span>
+                        <span><i class="st-working"></i> Being worked on</span>
+                        <span><i class="st-scheduled"></i> Scheduled</span>
+                        <span><i class="st-done"></i> Done</span>
+                        <span><b class="cl-tag">C✓</b> Caption</span>
+                        <span><b class="cl-tag">A✓</b> Artwork or video</span>
+                    </div>
+                </div>
             </div>
-            <p class="cl-hint">Click a post to see it or message your project manager. Approve the whole month at the top.</p>
         </section>
 
     </main>

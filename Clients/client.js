@@ -453,6 +453,43 @@ document.addEventListener('DOMContentLoaded', () => {
     const MAX_PILLS = 3;              // posts shown before "Show more"
 const expandedDays = new Set();   // days the client has opened
 
+const ICONS = { facebook: ['fa-facebook', '#1877f2'], instagram: ['fa-instagram', '#e4405f'], linkedin: ['fa-linkedin-in', '#0a66c2'],
+    youtube: ['fa-youtube', '#ff0000'], tiktok: ['fa-tiktok', ''], threads: ['fa-threads', ''], twitter: ['fa-x-twitter', ''] };
+
+function postCard(it) {
+    const title = esc(it.title || 'Untitled content');
+    const caption = !!(it.caption && it.caption.trim());
+    const art = !!(it.artwork || it.videoUrl);
+    const icons = (it.channels || []).map(c => {
+        const key = Object.keys(ICONS).find(k => c.toLowerCase().includes(k));
+        return key
+            ? `<i class="fa-brands ${ICONS[key][0]}" style="color:${ICONS[key][1]}" title="${esc(c)}"></i>`
+            : `<b title="${esc(c)}">${esc(c.charAt(0).toUpperCase())}</b>`;
+    }).join('');
+    return `<div class="cl-post st-${reviewState(it)}" data-post="${esc(it.id)}" role="button" tabindex="0" title="${title}">
+        <div class="cl-post-top"><span class="cl-post-title">${title}</span>
+            <b class="cl-tag${caption ? '' : ' need'}">${caption ? 'C✓' : 'C'}</b><b class="cl-tag${art ? '' : ' need'}">${art ? 'A✓' : 'A'}</b></div>
+        <div class="cl-post-meta"><span>${esc(fmtTime(it.time))}</span><span class="cl-post-icons">${icons}</span>
+            ${caption ? `<button type="button" class="cl-post-copy" data-copy-id="${esc(it.id)}" aria-label="Copy caption" title="Copy caption"><i class="fa-regular fa-copy"></i></button>` : ''}</div>
+    </div>`;
+}
+
+// Copy without opening the post
+$('clDays').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-copy-id]');
+    if (!btn) return;
+    e.stopPropagation();
+    const item = loadItems().find(i => i.id === btn.dataset.copyId);
+    if (item) navigator.clipboard.writeText(item.caption).then(() => toast('Caption copied.'), () => toast('Couldn’t copy the caption.'));
+});
+
+// Enter or Space opens a focused card
+$('clDays').addEventListener('keydown', (e) => {
+    if (!e.target.matches('.cl-post') || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    openPost(e.target.dataset.post);
+});   // days the client has opened
+
 function renderCalendar() {
     renderApproval();
     const items = loadItems();
@@ -482,7 +519,7 @@ function renderCalendar() {
         const extra = dayPosts.length - MAX_PILLS;
 
         const pills = (expanded ? dayPosts : dayPosts.slice(0, MAX_PILLS))
-            .map(it => `<button type="button" class="cl-pill st-${reviewState(it)}${it.artwork ? ' has-thumb' : ''}" data-post="${esc(it.id)}" title="${esc(it.title || 'Untitled content')}">${it.artwork ? `<img class="cl-thumb" src="${esc(it.artwork)}" alt="">` : ''}<span>${esc(it.title || 'Untitled content')}</span></button>`)
+            .map(postCard)
             .join('');
         const toggle = extra > 0
             ? `<button type="button" class="cl-more" data-day="${ds}" aria-expanded="${expanded}">${expanded ? 'Show less' : `Show ${extra} more`}</button>`

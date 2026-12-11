@@ -188,18 +188,51 @@
        CLIENT CARDS
     ======================================== */
 
-    /* Progress = share of the client's content posts that are approved or published. */
-    function clientStats(client, posts) {
-        const mine = posts.filter(p => p.clientId === client.id && p.type !== 'activity');
-        const done = mine.filter(p => DONE_STATUSES.includes(p.status)).length;
-        const count = status => mine.filter(p => p.status === status).length;
-        return {
-            total: mine.length,
-            done,
-            pct: mine.length ? Math.round(done / mine.length * 100) : 0,
-            pending: count('pending'),
-            revisions: count('revision')
-        };
+        /* Reads the same storage the calendar saves to. */
+    function readStore(key, fallback) {
+        try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
+    }
+    const dayString = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    function clientStats(client) {
+        const posts = readStore('onepoint-content-items:' + client.id, []);
+        const approvals = readStore('onepoint-content-approvals:' + client.id, {});
+        const today = new Date();
+        const nextWeek = new Date(today);
+        nextWeek.setDate(today.getDate() + 6);
+
+        const s = { total: posts.length, done: 0, pending: 0, working: 0, revisions: 0, upcoming: 0 };
+        posts.forEach(p => {
+            const ready = !!(p.caption && p.caption.trim()) && !!(p.artwork || p.videoUrl);
+            const status = (approvals[(p.date || '').slice(0, 7)] || {}).status;
+
+            if (ready && status === 'approved') s.done++;
+            else if (ready && status === 'submitted') s.pending++;
+            else s.working++;
+
+            if ((p.comments || []).some(c => c.kind === 'revision' && !c.resolvedAt && !c.withdrawnAt)) s.revisions++;
+            if (p.date >= dayString(today) && p.date <= dayString(nextWeek)) s.upcoming++;
+        });
+        s.pct = s.total ? Math.round(s.done / s.total * 100) : 0;
+        return s;
+    }
+
+    /* The four cards at the top, added up across your clients */
+    function renderStatCards(clients) {
+        const all = clients.map(clientStats);
+        const sum = key => all.reduce((n, s) => n + s[key], 0);
+        const cards = [
+            ['Total Posts', sum('total'), 'Across all your clients'],
+            ['In Progress', sum('working'), 'Not yet sent or incomplete'],
+            ['Approved', sum('done'), `${sum('pending')} awaiting approval`],
+            ['Upcoming Posts', sum('upcoming'), 'Next 7 days']
+        ];
+        document.querySelectorAll('.stats-grid .stat-card').forEach((card, i) => {
+            const [label, value, note] = cards[i];
+            $('.stat-top > span', card).textContent = label;
+            $('h3', card).textContent = value;
+            $('.stat-note', card).textContent = note;
+        });
     }
 
     function clientCard(client, posts) {
@@ -257,7 +290,8 @@
         let clients = Array.isArray(data.clients) ? data.clients : [];
         if (me.role === 'client') clients = clients.filter(c => c.id === me.id);   // clients only ever see themselves
         if (me.role === 'pm') clients = clients.filter(c => c.pmId === me.id);     // project managers only see their own clients
-        const posts = Array.isArray(data.posts) ? data.posts : [];
+        const posts = [];
+        renderStatCards(clients);
         const q = ($('#clientSearch')?.value || '').trim().toLowerCase();
         const shown = clients.filter(c => (c.name || '').toLowerCase().includes(q));
 
@@ -419,7 +453,11 @@
         if (e.target.id === 'clientSearch') renderClients();
     });
     /* Keep the cards current if another tab changes the data */
-    window.addEventListener('storage', e => { if (e.key === DATA_KEY) renderClients(); });
+        window.addEventListener('storage', e => {
+        if (e.key === DATA_KEY || (e.key || '').startsWith('onepoint-content-')) renderClients();
+    });
+    /* Refresh when you come back with the browser's Back button */
+    window.addEventListener('pageshow', e => { if (e.persisted) renderClients(); });
 
     /* Only project managers add clients (admins do it from the admin page) */
     if (me.role !== 'pm') { const b = $('#addClientBtn'); if (b) b.style.display = 'none'; }

@@ -602,12 +602,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const MAX_SHOWN = 3;
             const multi = dayItems.length > 1;
             const collapsed = dayItems.length > MAX_SHOWN && !expandedDays.has(dateStr);
-            const shown = collapsed ? dayItems.slice(0, MAX_SHOWN - 1) : dayItems;
+            const shown = collapsed ? dayItems.slice(0, MAX_SHOWN) : dayItems;
 
-            shown.forEach(it => events.appendChild(buildCard(it, multi)));
+            shown.forEach(it => events.appendChild(buildCard(it)));
 
             if (collapsed) {
-                const more = el('button', 'more-btn', `+${dayItems.length - shown.length} more`);
+                const more = el('button', 'more-btn', `Show ${dayItems.length - shown.length} more`);
                 more.type = 'button';
 
                 more.addEventListener('click', (e) => {
