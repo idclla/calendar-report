@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const SETTINGS_KEY = 'onepoint-content-settings:' + clientId;  // monthly theme and tagline
     const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId; // one approval per month: { "2026-12": { status, note, at, by } }
     const MAX_REVISION = 500;                                      // characters allowed in a revision request
+    const APPROVED_BANNER_MS = 5000;                               // how long the "You approved..." banner stays visible
 
     // ===== STATUS =====
     // Posts are not approved one by one. The client approves the whole month from the calendar page.
@@ -142,6 +143,16 @@ document.addEventListener('DOMContentLoaded', () => {
     let viewMonth = now.getMonth();
     let tab = 'overview';
     let openId = null;             // the post window that is open
+
+    // "You approved..." banner: shown for a few seconds, then hidden until the approval changes
+    const dismissedApprovals = new Set();   // months whose approved banner has already been hidden
+    let approvalTimer = null;               // the 5 second timer
+    let approvalTimerKey = null;            // which month that timer belongs to
+    function clearApprovalTimer() {
+        clearTimeout(approvalTimer);
+        approvalTimer = null;
+        approvalTimerKey = null;
+    }
 
     // ===== PAGE CHROME =====
     // The sidebar owns the nav and logout. The top-right bar holds notifications (#notifMount) and the account menu.
@@ -304,26 +315,67 @@ document.addEventListener('DOMContentLoaded', () => {
     // ===== CALENDAR (view only) + MONTHLY APPROVAL =====
     // The client only approves the month. Changes to a post are asked for with that post's revision request form.
     function renderApproval() {
+        const box = $('clApproval');
         const mk = `${viewYear}-${pad(viewMonth + 1)}`;
         const name = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long' });
         const s = monthStatus(mk);
         const a = loadApprovals()[mk] || {};
         let html;
 
+        // reset any fade left over from the last time the banner hid itself
+        box.style.transition = '';
+        box.style.opacity = '';
+
+        if (s !== 'approved') {
+            // not approved (or approval undone): forget the dismissal so the banner shows again next time
+            dismissedApprovals.delete(mk);
+            if (approvalTimerKey === mk) clearApprovalTimer();
+        }
+
         if (s === 'empty') {
             html = `<p class="cl-info">Nothing is planned for ${esc(name)} yet.</p>`;
         } else if (s === 'working') {
             html = `<p class="cl-info">Your project manager is still preparing ${esc(name)}. You’ll be notified when the calendar is ready for your approval.</p>`;
         } else if (s === 'approved') {
-            const when = a.at ? ` on ${new Date(a.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
-            html = `<p class="cl-ok">✓ You approved the ${esc(name)} calendar${esc(when)}.</p>
-                    <button type="button" class="cl-btn ghost" data-m-unapprove>Undo approval</button>`;
+            if (dismissedApprovals.has(mk)) {
+                // already shown for 5 seconds: keep it hidden
+                html = '';
+            } else {
+                const when = a.at ? ` on ${new Date(a.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
+                html = `<p class="cl-ok">✓ You approved the ${esc(name)} calendar${esc(when)}.</p>
+                        <button type="button" class="cl-btn ghost" data-m-unapprove>Undo approval</button>`;
+
+                // start the 5 second countdown once per showing (redraws don't restart it)
+                if (approvalTimerKey !== mk) {
+                    clearApprovalTimer();
+                    approvalTimerKey = mk;
+                    approvalTimer = setTimeout(() => hideApprovedBanner(mk), APPROVED_BANNER_MS);
+                }
+            }
         } else {
             html = `<p class="cl-info">Look through the posts below. To ask for a change, open the post and submit a revision request. When you’re happy with ${esc(name)}, approve the calendar.</p>
                     <button type="button" class="cl-btn primary" data-m-approve>Approve ${esc(name)} calendar</button>`;
         }
-        $('clApproval').className = 'cl-approval ' + s;
-        $('clApproval').innerHTML = html;
+        box.className = 'cl-approval ' + s;
+        box.innerHTML = html;
+    }
+
+    // Fade the approved banner out, then keep it hidden for that month
+    function hideApprovedBanner(mk) {
+        approvalTimer = null;
+        approvalTimerKey = null;
+        const box = $('clApproval');
+        const stillHere = () => `${viewYear}-${pad(viewMonth + 1)}` === mk;
+
+        if (!stillHere()) return;
+        box.style.transition = 'opacity .35s ease';
+        box.style.opacity = '0';
+
+        setTimeout(() => {
+            // only hide it if the month is still approved (it may have been undone meanwhile)
+            if (monthStatus(mk) === 'approved') dismissedApprovals.add(mk);
+            if (stillHere() && tab === 'calendar') renderApproval();
+        }, 350);
     }
 
     $('clApproval').addEventListener('click', (e) => {
@@ -332,10 +384,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (e.target.closest('[data-m-approve]')) {
             if (!saveApproval(mk, { status: 'approved', at: new Date().toISOString(), by: me.name })) return;
+            dismissedApprovals.delete(mk);   // show the "approved" banner for a fresh 5 seconds
+            clearApprovalTimer();
             tellMonth('Calendar approved', `${me.name} approved the ${name} calendar.`, `approval:${mk}`, mk);
             toast('Calendar approved. Thank you!');
         } else if (e.target.closest('[data-m-unapprove]')) {
             if (!saveApproval(mk, { status: 'submitted', at: new Date().toISOString(), by: me.name })) return;
+            dismissedApprovals.delete(mk);
+            clearApprovalTimer();
             tellMonth('Approval removed', `${me.name} removed their approval of the ${name} calendar.`, `approval:${mk}`, mk);
         } else {
             return;

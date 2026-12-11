@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -14,6 +13,9 @@
 
     <!-- Shared dark mode styles must load after calendar.css -->
     <link rel="stylesheet" href="../theme.css">
+
+    <!-- Month picker (click the month title) -->
+    <link rel="stylesheet" href="month-picker.css">
 
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -100,7 +102,29 @@
                         <i data-lucide="chevron-left"></i>
                     </button>
 
-                    <h2 id="monthYear">December 2026</h2>
+                    <!-- Click the month to pick any month and year -->
+                    <div class="month-picker" id="monthPicker">
+                        <h2 class="month-title">
+                            <button
+                                type="button"
+                                class="month-btn"
+                                id="monthYearBtn"
+                                aria-haspopup="dialog"
+                                aria-expanded="false"
+                                aria-label="Choose month and year"
+                            >
+                                <span id="monthYear">December 2026</span>
+                                <i data-lucide="chevron-down"></i>
+                            </button>
+                        </h2>
+
+                        <div
+                            class="month-pop hidden"
+                            id="monthPop"
+                            role="dialog"
+                            aria-label="Choose month and year"
+                        ></div>
+                    </div>
 
                     <button class="icon-btn" id="nextMonth" type="button" aria-label="Next month">
                         <i data-lucide="chevron-right"></i>

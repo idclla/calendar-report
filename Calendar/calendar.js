@@ -776,6 +776,122 @@ document.addEventListener('DOMContentLoaded', () => {
         renderAll();
     });
 
+    // ===== MONTH PICKER =====
+    // Click the month title to open a small popup, choose a year and a month, and jump straight to it.
+    const monthPicker = $('monthPicker');
+    const monthBtn = $('monthYearBtn');
+    const monthPop = $('monthPop');
+    let pickerYear = viewYear;
+
+    // A small dot marks months that already have content
+    function monthHasContent(year, m) {
+        const prefix = `${year}-${pad(m + 1)}`;
+        return items.some(i => (i.date || '').startsWith(prefix));
+    }
+
+    function renderMonthPicker() {
+        monthPop.innerHTML = '';
+
+        // year row: ‹  2026  ›
+        const head = el('div', 'mp-head');
+
+        const prevYear = el('button', 'mp-nav');
+        prevYear.type = 'button';
+        prevYear.setAttribute('aria-label', 'Previous year');
+        prevYear.innerHTML = '<i data-lucide="chevron-left"></i>';
+        prevYear.addEventListener('click', () => {
+            pickerYear--;
+            renderMonthPicker();
+        });
+
+        const nextYear = el('button', 'mp-nav');
+        nextYear.type = 'button';
+        nextYear.setAttribute('aria-label', 'Next year');
+        nextYear.innerHTML = '<i data-lucide="chevron-right"></i>';
+        nextYear.addEventListener('click', () => {
+            pickerYear++;
+            renderMonthPicker();
+        });
+
+        head.append(prevYear, el('span', 'mp-year', String(pickerYear)), nextYear);
+        monthPop.appendChild(head);
+
+        // 12 months
+        const grid = el('div', 'mp-grid');
+
+        for (let m = 0; m < 12; m++) {
+            const name = new Date(2000, m, 1).toLocaleDateString('en-US', { month: 'short' });
+            const full = new Date(pickerYear, m, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+            const isSelected = pickerYear === viewYear && m === viewMonth;
+            const isCurrent = pickerYear === today.getFullYear() && m === today.getMonth();
+
+            const btn = el('button',
+                'mp-month' +
+                (isSelected ? ' selected' : '') +
+                (isCurrent ? ' current' : '') +
+                (monthHasContent(pickerYear, m) ? ' has' : ''),
+                name
+            );
+
+            btn.type = 'button';
+            btn.setAttribute('aria-label', full);
+            if (isSelected) btn.setAttribute('aria-current', 'true');
+
+            btn.addEventListener('click', () => {
+                viewYear = pickerYear;
+                viewMonth = m;
+                closeMonthPicker(true);
+                renderAll();
+            });
+
+            grid.appendChild(btn);
+        }
+
+        monthPop.appendChild(grid);
+        refreshIcons();
+    }
+
+    function openMonthPicker() {
+        pickerYear = viewYear;
+        renderMonthPicker();
+
+        monthPop.classList.remove('hidden');
+        monthBtn.setAttribute('aria-expanded', 'true');
+
+        // focus the month being viewed so the keyboard works right away
+        const selected = monthPop.querySelector('.mp-month.selected') || monthPop.querySelector('.mp-month');
+        if (selected) selected.focus();
+    }
+
+    function closeMonthPicker(returnFocus) {
+        if (monthPop.classList.contains('hidden')) return;
+
+        monthPop.classList.add('hidden');
+        monthBtn.setAttribute('aria-expanded', 'false');
+
+        if (returnFocus) monthBtn.focus();
+    }
+
+    monthBtn.addEventListener('click', () => {
+        if (monthPop.classList.contains('hidden')) openMonthPicker();
+        else closeMonthPicker(false);
+    });
+
+    // click anywhere else closes it
+    document.addEventListener('pointerdown', (e) => {
+        if (!monthPop.classList.contains('hidden') && !monthPicker.contains(e.target)) {
+            closeMonthPicker(false);
+        }
+    });
+
+    // Escape closes it and puts focus back on the title
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !monthPop.classList.contains('hidden')) {
+            closeMonthPicker(true);
+        }
+    });
+
     document.querySelectorAll('.view-toggle button').forEach(btn => {
         btn.addEventListener('click', () => {
             view = btn.dataset.view;
