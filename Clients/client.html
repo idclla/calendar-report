@@ -12,6 +12,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 
+    <!-- Social platform icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
     <!-- Shared styles (sidebar, page layout) used by the dashboard too -->
     <link rel="stylesheet" href="../style.css">
     <link rel="stylesheet" href="client.css">
@@ -105,6 +108,18 @@
         }
         .cl-topbar .cl-account-pop button:hover { background: #f5f5f5; }
         .cl-topbar #clSignOut { color: #dc1e2d; }
+
+        /* Social icons in the post window */
+        .cl-chips { align-items: center; }
+        .cl-social {
+            display: grid;
+            place-items: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            color: #fff;
+            font-size: 16px;
+        }
     </style>
 </head>
 <body class="cl-body">
@@ -143,33 +158,32 @@
 
         <!-- CALENDAR (view only, one approval per month) -->
         <section id="viewCalendar" hidden aria-label="Content calendar">
-    <div class="cl-cal-head">
-        <div>
-            <h1>Content calendar</h1>
-            <p class="cl-sub" id="clThemeLine"></p>
-        </div>
-    </div>
+            <div class="cl-cal-head">
+                <div>
+                    <h1>Content calendar</h1>
+                    <p class="cl-sub" id="clThemeLine"></p>
+                </div>
+            </div>
 
-    <div class="cl-approval" id="clApproval"></div>
+            <div class="cl-approval" id="clApproval"></div>
 
-    <div class="cl-toolbar">
-        <div class="cl-legend" aria-label="Colour guide">
-            <span><i class="st-awaiting"></i> Awaiting your approval</span>
-            <span><i class="st-working"></i> Being worked on</span>
-            <span><i class="st-scheduled"></i> Scheduled</span>
-            <span><i class="st-done"></i> Done</span>
-        </div>
+            <div class="cl-toolbar">
+                <div class="cl-legend" aria-label="Colour guide">
+                    <span><i class="st-awaiting"></i> Awaiting your approval</span>
+                    <span><i class="st-working"></i> Being worked on</span>
+                    <span><i class="st-scheduled"></i> Scheduled</span>
+                    <span><i class="st-done"></i> Done</span>
+                </div>
 
-        <div class="cl-cal-nav">
-            <button type="button" class="cl-icon" id="clPrev" aria-label="Previous month">‹</button>
-            <h2 id="clMonth"></h2>
-            <button type="button" class="cl-icon" id="clNext" aria-label="Next month">›</button>
-            <button type="button" class="cl-btn" id="clToday-btn">Today</button>
-        </div>
-    </div>
+                <div class="cl-cal-nav">
+                    <button type="button" class="cl-icon" id="clPrev" aria-label="Previous month">‹</button>
+                    <h2 id="clMonth"></h2>
+                    <button type="button" class="cl-icon" id="clNext" aria-label="Next month">›</button>
+                    <button type="button" class="cl-btn" id="clToday-btn">Today</button>
+                </div>
+            </div>
 
-    <div class="cl-cal">
-        <!-- unchanged from here down -->
+            <div class="cl-cal">
                 <div class="cl-weekdays">
                     <div>SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
                 </div>
@@ -190,5 +204,38 @@
 <script src="../notifications.js"></script>
 <script src="../sidebar.js"></script>
 <script src="client.js"></script>
+
+<!-- Swap the platform text pills for icons each time the post window is drawn -->
+<script>
+(() => {
+    const SOCIAL = {
+        facebook:  ['fa-facebook-f', '#1877f2'],
+        instagram: ['fa-instagram', 'linear-gradient(45deg,#f9a825,#e91e63,#7b1fa2)'],
+        linkedin:  ['fa-linkedin-in', '#0a66c2'],
+        tiktok:    ['fa-tiktok', '#000'],
+        twitter:   ['fa-x-twitter', '#111'],
+        youtube:   ['fa-youtube', '#ff0000']
+    };
+    const modal = document.getElementById('postModal');
+
+    new MutationObserver(() => {
+        modal.querySelectorAll('.cl-chips .cl-chip').forEach(chip => {
+            const name = chip.textContent.trim();
+            const key = Object.keys(SOCIAL).find(k => name.toLowerCase().includes(k));
+            if (!key) return; // other platforms stay as text
+
+            const [icon, colour] = SOCIAL[key];
+            const badge = document.createElement('span');
+            badge.className = 'cl-social';
+            badge.style.background = colour;
+            badge.title = name;
+            badge.setAttribute('role', 'img');
+            badge.setAttribute('aria-label', name);
+            badge.innerHTML = `<i class="fa-brands ${icon}" aria-hidden="true"></i>`;
+            chip.replaceWith(badge);
+        });
+    }).observe(modal, { childList: true });
+})();
+</script>
 </body>
 </html>

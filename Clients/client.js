@@ -139,25 +139,34 @@ document.addEventListener('DOMContentLoaded', () => {
     // ===== STATE =====
     const now = new Date();
     const params = new URLSearchParams(window.location.search);
+
+    // A notification link looks like client.html?post=ID. Read the id once, then remove it from the
+    // address bar straight away so that refreshing the page does not open the post window again.
+    const postFromLink = params.get('post');
+    if (params.has('post')) {
+        params.delete('post');
+        const qs = params.toString();
+        history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
+    }
+
     let viewYear = now.getFullYear();
     let viewMonth = now.getMonth();
     let tab = 'overview';
     let openId = null;             // the post window that is open
 
-    // "You approved..." banner: shown for a few seconds, then hidden until the approval changes
     // "You approved..." banner: only shown immediately after clicking Approve.
-// Previously approved months stay hidden when the client reopens or refreshes the page.
-const dismissedApprovals = new Set();
+    // Previously approved months stay hidden when the client reopens or refreshes the page.
+    const dismissedApprovals = new Set();
 
-// Hide banners for approvals that were already saved before this page opened.
-Object.entries(loadApprovals()).forEach(([month, approval]) => {
-    if (approval && approval.status === 'approved') {
-        dismissedApprovals.add(month);
-    }
-});
+    // Hide banners for approvals that were already saved before this page opened.
+    Object.entries(loadApprovals()).forEach(([month, approval]) => {
+        if (approval && approval.status === 'approved') {
+            dismissedApprovals.add(month);
+        }
+    });
 
-let approvalTimer = null;
-let approvalTimerKey = null;          // which month that timer belongs to
+    let approvalTimer = null;
+    let approvalTimerKey = null;          // which month that timer belongs to
     function clearApprovalTimer() {
         clearTimeout(approvalTimer);
         approvalTimer = null;
@@ -240,19 +249,40 @@ let approvalTimerKey = null;          // which month that timer belongs to
 
     function renderOverview() {
         const items = loadItems();
-        const todayStr = toDateStr(new Date());
+        const nowD = new Date();
+        const todayStr = toDateStr(nowD);
         const mk = todayStr.slice(0, 7);
-        const monthName = new Date().toLocaleDateString('en-US', { month: 'long' });
+        const monthName = nowD.toLocaleDateString('en-US', { month: 'long' });
         $('clSub').textContent = `Here’s your content update for ${monthName}.`;
 
         // this month's plan
         const month = items.filter(i => (i.date || '').startsWith(mk));
-        const pill = PILLS[monthStatus(mk)];
+        const status = monthStatus(mk);
+        const pill = PILLS[status];
+        // progress: Preparing -> Your review -> Approved
+        const steps = { empty: ['', '', ''], working: ['now', '', ''], awaiting: ['done', 'now', ''], approved: ['done', 'done', 'done'] }[status];
 
         // posts per platform
         const byChannel = {};
         month.forEach(i => (i.channels || []).forEach(c => { byChannel[c] = (byChannel[c] || 0) + 1; }));
         const channels = Object.entries(byChannel).sort((a, b) => b[1] - a[1]);
+
+        // revision requests still waiting on the project manager
+        const openCount = items.filter(i => openRevision(i)).length;
+
+        // the month as a ribbon: one cell per day, coloured where a post is planned
+        const daysInMonth = new Date(nowD.getFullYear(), nowD.getMonth() + 1, 0).getDate();
+        let ribbon = '';
+        for (let d = 1; d <= daysInMonth; d++) {
+            const ds = `${mk}-${pad(d)}`;
+            const wd = new Date(nowD.getFullYear(), nowD.getMonth(), d).getDay();
+            const posts = month.filter(i => i.date === ds);
+            const cls = ['cl-day', wd === 0 || wd === 6 ? 'wkend' : '', ds === todayStr ? 'today' : '', posts.length ? 'has st-' + reviewState(posts[0]) : ''].filter(Boolean).join(' ');
+            const inner = `<i>${'SMTWTFS'[wd]}</i><b>${d}</b><span class="cl-day-dots">${posts.slice(0, 3).map(() => '<em></em>').join('')}</span>`;
+            ribbon += posts.length
+                ? `<button type="button" class="${cls}" data-post="${esc(posts[0].id)}" title="${esc(posts.map(p => p.title || 'Untitled content').join(', '))}">${inner}</button>`
+                : `<span class="${cls}">${inner}</span>`;
+        }
 
         // coming up
         const upcoming = items.filter(i => i.date >= todayStr)
@@ -269,37 +299,48 @@ let approvalTimerKey = null;          // which month that timer belongs to
         const fresh = convos.filter(c => c.last.byKey !== myKey).length;
 
         $('clDash').innerHTML = `
-        <div class="cl-dash-left">
-            <div class="cl-card cl-hero">
-                <div class="cl-hero-art">${ICON_CAL}</div>
-                <div class="cl-hero-body">
-                    <div class="cl-hero-top"><h2>Your ${esc(monthName)} Calendar</h2><span class="cl-d-pill ${pill[0]}">${pill[1]}</span></div>
-                    <div class="cl-hero-big">${month.length} <small>planned ${month.length === 1 ? 'post' : 'posts'}</small></div>
-                    <p>${month.length ? 'Your project manager has prepared your content for this month.' : 'Your project manager is still planning this month.'}</p>
-                    <button type="button" class="cl-cta" data-go="calendar">${monthStatus(mk) === 'awaiting' ? 'Review &amp; approve →' : 'View my calendar →'}</button>
-                </div>
-            </div>
-            <div class="cl-dash-tiles">
-                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_DOC}</span><div><b>${month.length}</b><span>Planned contents</span></div></div>
-                <div class="cl-card cl-tile"><span class="cl-tile-ico">${ICON_SHARE}</span><div><b>${channels.length}</b><span>Social platforms</span></div></div>
+        <div class="cl-card cl-hero">
+            <div class="cl-hero-body">
+                <div class="cl-hero-top"><h2>${esc(monthName)} <small>${nowD.getFullYear()}</small></h2><span class="cl-d-pill ${pill[0]}">${pill[1]}</span></div>
+                <button type="button" class="cl-cta" data-go="calendar">${status === 'awaiting' ? 'Review and approve' : 'Open calendar'}</button>
+                <div class="cl-hero-big"><b>${month.length}</b> planned ${month.length === 1 ? 'post' : 'posts'}</div>
+                <p>${month.length ? 'Your project manager has prepared your content for this month.' : 'Your project manager is still planning this month.'}</p>
+                <ol class="cl-steps" aria-label="Approval progress">
+                    <li class="${steps[0]}">Preparing</li>
+                    <li class="${steps[1]}">Your review</li>
+                    <li class="${steps[2]}">Approved</li>
+                </ol>
+                <div class="cl-strip" style="--n:${daysInMonth}" role="group" aria-label="${esc(monthName)} at a glance">${ribbon}</div>
             </div>
         </div>
 
-        <div class="cl-card cl-glance">
-            <h2>Your content at a glance</h2>
-            <p class="cl-sub2">Where your content will be shared</p>
-            ${channels.length ? channels.map(([name, n]) => {
-                const b = brandOf(name);
-                return `<div class="cl-plat"><span class="cl-plat-ico" style="background:${b.bg}">${esc(b.glyph)}</span><span class="cl-plat-name">${esc(name)}</span><b>${plural(n, 'post')}</b></div>`;
-            }).join('') : '<p class="cl-d-empty">No platforms planned for this month yet.</p>'}
+        <div class="cl-card cl-tile">
+            <div class="cl-tile-top"><span class="cl-tile-ico">${ICON_DOC}</span><span class="cl-tile-label">Planned posts</span></div>
+            <b>${month.length}</b>
+            <span class="cl-tile-sub">in ${esc(monthName)}</span>
+        </div>
+
+        <div class="cl-card cl-tile">
+            <div class="cl-tile-top"><span class="cl-tile-ico">${ICON_SHARE}</span><span class="cl-tile-label">Social platforms</span></div>
+            <b>${channels.length}</b>
+            ${channels.length ? `
+            <div class="cl-seg" aria-hidden="true">${channels.map(([name, n]) => `<i style="flex:${n};background:${brandOf(name).bg}"></i>`).join('')}</div>
+            <div class="cl-seg-key">${channels.map(([name, n]) => `<span><i style="background:${brandOf(name).bg}"></i>${esc(name)} <b>${n}</b></span>`).join('')}</div>`
+            : '<span class="cl-tile-sub">None planned yet</span>'}
+        </div>
+
+        <div class="cl-card cl-tile">
+            <div class="cl-tile-top"><span class="cl-tile-ico">${ICON_PENCIL}</span><span class="cl-tile-label">Open requests</span></div>
+            <b>${openCount}</b>
+            <span class="cl-tile-sub">${openCount ? 'Waiting on your project manager' : 'Nothing waiting'}</span>
         </div>
 
         <div class="cl-dash-bottom">
             <div class="cl-card">
-                <div class="cl-card-head"><h2>Coming up</h2><button type="button" class="cl-link" data-go="calendar">View calendar →</button></div>
+                <div class="cl-card-head"><h2>Coming up</h2><button type="button" class="cl-link" data-go="calendar">View calendar</button></div>
                 ${upcoming.length ? upcoming.map(i => `
                 <button type="button" class="cl-d-row" data-post="${esc(i.id)}">
-                    <span class="cl-d-date"><b>${dateOf(i.date).getDate()}</b><small>${esc(dateOf(i.date).toLocaleDateString('en-US', { month: 'short' }).toUpperCase())}</small></span>
+                    <span class="cl-d-date"><b>${dateOf(i.date).getDate()}</b><small>${esc(dateOf(i.date).toLocaleDateString('en-US', { month: 'short' }))}</small></span>
                     <span class="cl-d-main"><span class="cl-d-title">${esc(i.title || 'Untitled content')}</span><span class="cl-d-sub">${esc((i.channels || []).join(' · ') || 'No channels')}</span></span>
                     <span class="cl-d-tag">${esc(i.category || 'Post')}</span>
                 </button>`).join('') : '<p class="cl-d-empty">Nothing coming up.</p>'}
@@ -433,7 +474,7 @@ let approvalTimerKey = null;          // which month that timer belongs to
             const cls = ['cl-cell', d.getMonth() !== viewMonth ? 'muted' : '', ds === todayStr ? 'today' : ''].filter(Boolean).join(' ');
             const pills = items.filter(it => it.date === ds)
                 .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
-                .map(it => `<button type="button" class="cl-pill st-${reviewState(it)}" data-post="${esc(it.id)}" title="${esc(it.title || 'Untitled content')}"><span>${esc(it.title || 'Untitled content')}</span></button>`)
+                .map(it => `<button type="button" class="cl-pill st-${reviewState(it)}${it.artwork ? ' has-thumb' : ''}" data-post="${esc(it.id)}" title="${esc(it.title || 'Untitled content')}">${it.artwork ? `<img class="cl-thumb" src="${esc(it.artwork)}" alt="">` : ''}<span>${esc(it.title || 'Untitled content')}</span></button>`)
                 .join('');
             html += `<div class="${cls}"><span class="cl-num">${d.getDate()}</span><div class="cl-ev">${pills}</div></div>`;
         }
@@ -525,31 +566,35 @@ let approvalTimerKey = null;          // which month that timer belongs to
                         </div>
                     </section>`;
 
+        const chips = (item.channels || []).map(c => `<span class="cl-chip">${esc(c)}</span>`).join('') || '<span class="cl-chip">None</span>';
+
         modal.innerHTML = `
-        <div class="cl-sheet" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
-            <div class="cl-sheet-head">
-                <div>
-                    <span class="cl-eyebrow">${esc(longDate(item.date))}${item.time ? ' · ' + esc(fmtTime(item.time)) : ''}</span>
-                    <h2 id="pmTitle">${esc(title)}</h2>
-                </div>
-                <button type="button" class="cl-x" data-close aria-label="Close">×</button>
+        <div class="cl-sheet post" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+            <div class="cl-stage">
+                <div class="cl-art">${item.artwork
+                    ? `<img src="${esc(item.artwork)}" alt="Artwork for ${esc(title)}">`
+                    : '<div class="cl-art-empty">No artwork yet</div>'}</div>
             </div>
-            <div class="cl-sheet-body">
-                <div class="cl-col-a">
-                    <div class="cl-art">${item.artwork
-                        ? `<img src="${esc(item.artwork)}" alt="Artwork for ${esc(title)}">`
-                        : '<div class="cl-art-empty">No artwork yet</div>'}</div>
-                    <h3>Caption</h3>
-                    <div class="cl-caption">${item.caption && item.caption.trim() ? esc(item.caption) : '<em>No caption yet</em>'}</div>
-                    ${item.caption && item.caption.trim() ? '<button type="button" class="cl-btn cl-copy" data-copy>Copy caption</button>' : ''}
+            <div class="cl-side">
+                <div class="cl-sheet-head">
+                    <div>
+                        <span class="cl-eyebrow">${esc(longDate(item.date))}${item.time ? ' · ' + esc(fmtTime(item.time)) : ''}</span>
+                        <h2 id="pmTitle">${esc(title)}</h2>
+                    </div>
+                    <button type="button" class="cl-x" data-close aria-label="Close">×</button>
+                </div>
+                <div class="cl-side-body">
+                    <div class="cl-chips">${chips}</div>
                     <dl class="cl-meta">
-                        <div><dt>Channels</dt><dd>${esc(channels)}</dd></div>
                         <div><dt>Category</dt><dd>${esc(item.category || '—')}</dd></div>
                         <div><dt>Goal</dt><dd>${esc(item.goal || '—')}</dd></div>
                     </dl>
-                </div>
-                <div class="cl-col-b">
-                    ${revSection}
+                    <h3>Caption</h3>
+                    <div class="cl-caption">${item.caption && item.caption.trim() ? esc(item.caption) : '<em>No caption yet</em>'}</div>
+                    ${item.caption && item.caption.trim() ? '<button type="button" class="cl-btn cl-copy" data-copy>Copy caption</button>' : ''}
+                    <div class="cl-col-b">
+                        ${revSection}
+                    </div>
                 </div>
             </div>
         </div>`;
@@ -695,8 +740,9 @@ let approvalTimerKey = null;          // which month that timer belongs to
         if (e.key === STORAGE_KEY || e.key === SETTINGS_KEY || e.key === APPROVAL_KEY) refresh();
     });
 
-    // Opened from a notification (?post=ID), or straight to the calendar (#calendar)
-    const target = loadItems().find(i => i.id === params.get('post'));
+    // Opened from a notification (?post=ID, already removed from the address bar above),
+    // or straight to the calendar (#calendar)
+    const target = loadItems().find(i => i.id === postFromLink);
     if (target) { viewYear = dateOf(target.date).getFullYear(); viewMonth = dateOf(target.date).getMonth(); }
     setTab(window.location.hash === '#calendar' ? 'calendar' : 'overview', false);
     if (target) openPost(target.id);
