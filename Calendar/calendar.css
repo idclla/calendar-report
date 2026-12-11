@@ -2803,3 +2803,8 @@ html[data-theme="dark"] .mp-month.has::after {
 html[data-theme="dark"] .mp-month.selected.has::after {
     background: #fff;
 }
+
+/* Copy button on compact cards (2+ posts on one day) */
+.content-card.compact .card-title { padding-right: 82px; line-height: 20px; }
+.content-card.compact .card-status { top: 50%; right: 4px; transform: translateY(-50%); }
+.content-card.compact .card-copy { width: 18px; height: 18px; }

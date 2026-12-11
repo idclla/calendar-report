@@ -327,6 +327,9 @@ html[data-theme="dark"] .cl-ok { color: #86efac; }
 .cl-pill span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-pill:hover { transform: translateY(-2px); box-shadow: 0 8px 14px -8px rgba(16, 24, 40, .4); }
 
+.cl-more { align-self: flex-start; padding: 3px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--c-accent); font-size: 12px; font-weight: 600; cursor: pointer; }
+.cl-more:hover { background: var(--c-tint); }
+
 .cl-badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--bg-st); color: var(--fg-st); font-size: 12px; font-weight: 600; white-space: nowrap; }
 
 /* ===================================================================

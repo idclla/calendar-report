@@ -450,36 +450,59 @@ document.addEventListener('DOMContentLoaded', () => {
         refresh();
     });
 
-    function renderCalendar() {
-        renderApproval();
-        const items = loadItems();
-        const settings = loadSettings();
-        const mk = `${viewYear}-${pad(viewMonth + 1)}`;
-        const todayStr = toDateStr(new Date());
+    const MAX_PILLS = 3;              // posts shown before "Show more"
+const expandedDays = new Set();   // days the client has opened
 
-        $('clMonth').textContent = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+function renderCalendar() {
+    renderApproval();
+    const items = loadItems();
+    const settings = loadSettings();
+    const mk = `${viewYear}-${pad(viewMonth + 1)}`;
+    const todayStr = toDateStr(new Date());
 
-        const theme = ((settings.theme || {})[mk] || '').trim();
-        const tagline = ((settings.tagline || {})[mk] || '').trim();
-        $('clThemeLine').textContent = [theme && `Theme: ${theme}`, tagline && `“${tagline}”`].filter(Boolean).join('  ·  ');
+    $('clMonth').textContent = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
-        const first = new Date(viewYear, viewMonth, 1).getDay();
-        const days = new Date(viewYear, viewMonth + 1, 0).getDate();
-        const total = Math.ceil((first + days) / 7) * 7;
+    const theme = ((settings.theme || {})[mk] || '').trim();
+    const tagline = ((settings.tagline || {})[mk] || '').trim();
+    $('clThemeLine').textContent = [theme && `Theme: ${theme}`, tagline && `“${tagline}”`].filter(Boolean).join('  ·  ');
 
-        let html = '';
-        for (let i = 0; i < total; i++) {
-            const d = new Date(viewYear, viewMonth, i - first + 1);
-            const ds = toDateStr(d);
-            const cls = ['cl-cell', d.getMonth() !== viewMonth ? 'muted' : '', ds === todayStr ? 'today' : ''].filter(Boolean).join(' ');
-            const pills = items.filter(it => it.date === ds)
-                .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
-                .map(it => `<button type="button" class="cl-pill st-${reviewState(it)}${it.artwork ? ' has-thumb' : ''}" data-post="${esc(it.id)}" title="${esc(it.title || 'Untitled content')}">${it.artwork ? `<img class="cl-thumb" src="${esc(it.artwork)}" alt="">` : ''}<span>${esc(it.title || 'Untitled content')}</span></button>`)
-                .join('');
-            html += `<div class="${cls}"><span class="cl-num">${d.getDate()}</span><div class="cl-ev">${pills}</div></div>`;
-        }
-        $('clDays').innerHTML = html;
+    const first = new Date(viewYear, viewMonth, 1).getDay();
+    const days = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const total = Math.ceil((first + days) / 7) * 7;
+
+    let html = '';
+    for (let i = 0; i < total; i++) {
+        const d = new Date(viewYear, viewMonth, i - first + 1);
+        const ds = toDateStr(d);
+        const cls = ['cl-cell', d.getMonth() !== viewMonth ? 'muted' : '', ds === todayStr ? 'today' : ''].filter(Boolean).join(' ');
+
+        const dayPosts = items.filter(it => it.date === ds)
+            .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+        const expanded = expandedDays.has(ds);
+        const extra = dayPosts.length - MAX_PILLS;
+
+        const pills = (expanded ? dayPosts : dayPosts.slice(0, MAX_PILLS))
+            .map(it => `<button type="button" class="cl-pill st-${reviewState(it)}${it.artwork ? ' has-thumb' : ''}" data-post="${esc(it.id)}" title="${esc(it.title || 'Untitled content')}">${it.artwork ? `<img class="cl-thumb" src="${esc(it.artwork)}" alt="">` : ''}<span>${esc(it.title || 'Untitled content')}</span></button>`)
+            .join('');
+        const toggle = extra > 0
+            ? `<button type="button" class="cl-more" data-day="${ds}" aria-expanded="${expanded}">${expanded ? 'Show less' : `Show ${extra} more`}</button>`
+            : '';
+
+        html += `<div class="${cls}"><span class="cl-num">${d.getDate()}</span><div class="cl-ev">${pills}${toggle}</div></div>`;
     }
+    $('clDays').innerHTML = html;
+}
+
+// Show more / Show less
+$('clDays').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-day]');
+    if (!btn) return;
+    const day = btn.dataset.day;
+    if (expandedDays.has(day)) expandedDays.delete(day);
+    else expandedDays.add(day);
+    renderCalendar();
+    $('clDays').querySelector(`[data-day="${day}"]`).focus();   // keep keyboard position
+});
 
     $('clPrev').addEventListener('click', () => { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } renderCalendar(); });
     $('clNext').addEventListener('click', () => { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } renderCalendar(); });

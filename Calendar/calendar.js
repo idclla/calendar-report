@@ -522,7 +522,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             copyBtn.addEventListener('keydown', (e) => e.stopPropagation());
-            meta.appendChild(copyBtn);
+            (compact ? chips : meta).appendChild(copyBtn);
         }
 
         card.append(chips, meta);
