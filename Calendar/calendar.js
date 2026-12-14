@@ -174,15 +174,17 @@ document.addEventListener('DOMContentLoaded', () => {
     // ===== CHANNEL ICONS + COPY CAPTION =====
     const S = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 
-    const CHANNEL_ICONS = {
-        facebook: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>',
-        instagram: S + '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
-        linkedin: S + '<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>',
-        youtube: S + '<path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3z"/></svg>',
-        tiktok: S + '<path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"/></svg>',
-        threads: S + '<path d="M12 21c-5 0-8-3-8-9s3-9 8-9 7.5 3 7.8 6.5"/><path d="M17.5 12.5c-.4-2.6-2.2-4-5.2-4-3 0-5 1.9-5 5.5s2 5.5 5 5.5c2.6 0 4.2-1.2 4.2-3 0-2.2-2.3-2.8-4.2-2.8"/></svg>',
-        x: S + '<path d="M4 4l11.7 16H20L8.3 4z"/><path d="M4 20l6.8-6.8M13.2 10.8L20 4"/></svg>'
-    };
+    const F = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">';
+
+const CHANNEL_ICONS = {
+    facebook: F + '<path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>',
+    instagram: F + '<path fill-rule="evenodd" d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm5 5.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6zm0 2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zm5.4-3.6a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></svg>',
+    linkedin: F + '<path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>',
+    youtube: F + '<path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>',
+    tiktok: F + '<path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
+    threads: F + '<path d="M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.783 3.631 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.964-.065-1.19.408-2.285 1.33-3.082.88-.76 2.119-1.207 3.583-1.291a13.853 13.853 0 0 1 3.02.142c-.126-.742-.375-1.332-.75-1.757-.513-.586-1.308-.883-2.359-.89h-.029c-.844 0-1.992.232-2.721 1.32L7.734 7.847c.98-1.454 2.568-2.256 4.478-2.256h.044c3.194.02 5.097 1.975 5.287 5.388.108.046.216.094.321.142 1.49.7 2.58 1.761 3.154 3.07.797 1.82.871 4.79-1.548 7.158-1.85 1.81-4.094 2.628-7.277 2.65Zm1.003-11.69c-.242 0-.487.007-.739.021-1.836.103-2.98.946-2.916 2.143.067 1.256 1.452 1.839 2.784 1.767 1.224-.065 2.818-.543 3.086-3.71a10.5 10.5 0 0 0-2.215-.221z"/></svg>',
+    x: F + '<path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg>'
+};
 
     const CHANNEL_KEYS = { 'x (twitter)': 'x', 'twitter': 'x' };
 
@@ -471,6 +473,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         card.appendChild(el('span', 'card-title', item.title || 'Untitled content'));
 
+        // Display caption preview inside the calendar card.
+        if (item.caption && item.caption.trim() && !compact) {
+        const caption = el('span', 'card-caption', item.caption.trim());
+        caption.title = item.caption.trim();
+        card.appendChild(caption);
+        }
+
         const meta = el('div', 'card-meta');
         const left = el('div');
         left.style.minWidth = '0';
@@ -604,7 +613,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const collapsed = dayItems.length > MAX_SHOWN && !expandedDays.has(dateStr);
             const shown = collapsed ? dayItems.slice(0, MAX_SHOWN) : dayItems;
 
-            shown.forEach(it => events.appendChild(buildCard(it)));
+            // 4+ posts on a day: compact cards with no caption.
+            // Once "Show more" is clicked (day is expanded), show full cards with captions.
+            const compactDay = dayItems.length >= 4 && !expandedDays.has(dateStr);
+
+            shown.forEach(it => {
+                events.appendChild(buildCard(it, compactDay));
+            });
 
             if (collapsed) {
                 const more = el('button', 'more-btn', `Show ${dayItems.length - shown.length} more`);
@@ -1786,362 +1801,596 @@ document.addEventListener('DOMContentLoaded', () => {
         refreshIcons();
     });
 
-    // ===== PRINT MONTH REPORT =====
-    // Builds a printable report in a hidden container.
-    // Print CSS shows only this container.
+        // ===== MONTH REPORT: PREVIEW, NAVIGATE, PRINT =====
+    const rp = el('div', 'rp hidden');
+    rp.id = 'reportPreview';
+    rp.setAttribute('role', 'dialog');
+    rp.setAttribute('aria-modal', 'true');
+    rp.setAttribute('aria-label', 'Month report preview');
+    rp.innerHTML = `
+        <div class="rp-bar">
+            <div class="rp-bar-left">
+                <button class="rp-btn rp-icon" id="rpClose" type="button" aria-label="Close preview"><i data-lucide="x"></i></button>
+                <div class="rp-bar-title"><strong>Month report</strong><span id="rpBarSub"></span></div>
+            </div>
+            <div class="rp-month-nav">
+                <button class="rp-btn rp-icon" id="rpPrev" type="button" aria-label="Previous month"><i data-lucide="chevron-left"></i></button>
+                <span id="rpMonthLabel"></span>
+                <button class="rp-btn rp-icon" id="rpNext" type="button" aria-label="Next month"><i data-lucide="chevron-right"></i></button>
+            </div>
+            <div class="rp-bar-right">
+                <button class="rp-btn rp-primary" id="rpPrint" type="button"><i data-lucide="printer"></i><span>Print / Save as PDF</span></button>
+            </div>
+        </div>
+        <div class="rp-body">
+            <nav class="rp-nav" id="rpNav" aria-label="Report sections"></nav>
+            <div class="rp-scroll" id="rpScroll"><article class="rp-paper" id="rpPaper"></article></div>
+        </div>`;
+    document.body.appendChild(rp);
 
-    const printRoot = el('div');
-    printRoot.id = 'printReport';
-    document.body.appendChild(printRoot);
+    const rpPaper = rp.querySelector('#rpPaper');
+    const rpScroll = rp.querySelector('#rpScroll');
+    const rpNav = rp.querySelector('#rpNav');
+    let rpSections = [];
 
-    // Counts items by one key or several keys.
+    // ----- small helpers -----
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
     function tally(list, keyFn) {
         const t = {};
-
         list.forEach(i => {
-            [].concat(keyFn(i)).forEach(k => {
-                if (k) t[k] = (t[k] || 0) + 1;
-            });
+            [].concat(keyFn(i)).forEach(k => { if (k) t[k] = (t[k] || 0) + 1; });
         });
-
-        return Object.entries(t).sort(
-            (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
-        );
+        return Object.entries(t).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     }
 
-    function breakdown(title, entries) {
-        const box = el('div', 'pr-break');
-
+    function barChart(title, entries, withIcons) {
+        const box = el('div', 'rp-card');
         box.appendChild(el('h4', '', title));
 
         if (!entries.length) {
-            box.appendChild(el('p', 'pr-muted', 'None'));
+            box.appendChild(el('p', 'rp-muted', 'Nothing to show yet.'));
             return box;
         }
 
+        const max = Math.max(...entries.map(e => e[1]), 1);
+
         entries.forEach(([name, count]) => {
-            const row = el('div', 'pr-line');
+            const row = el('div', 'rp-bar-row');
+            const label = el('span', 'rp-bar-label');
+            if (withIcons) label.appendChild(channelIcon(name));
+            label.appendChild(el('span', '', name));
 
-            row.append(
-                el('span', '', name),
-                el('b', '', count)
-            );
+            const track = el('span', 'rp-track');
+            const fill = el('i', 'rp-fill');
+            fill.style.width = `${(count / max) * 100}%`;
+            track.appendChild(fill);
 
+            row.append(label, track, el('b', '', String(count)));
             box.appendChild(row);
         });
 
         return box;
     }
 
-    function readinessLabel(s) {
-        if (s.ready) return 'Ready to review';
-
-        if (!s.hasCaption && !s.hasArt) {
-            return 'Needs caption & artwork or video';
+    function goTo(id) {
+        if (id === 'rp-cover') {
+            rpScroll.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
         }
-
-        return s.hasCaption
-            ? 'Needs artwork or video'
-            : 'Needs caption';
+        const t = document.getElementById(id);
+        if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    // ----- highlight the section being read -----
+    function updateSpy() {
+        const top = rpScroll.getBoundingClientRect().top + 90;
+        let cur = rpSections[0] && rpSections[0].id;
+
+        rpSections.forEach(s => {
+            const t = document.getElementById(s.id);
+            if (t && t.getBoundingClientRect().top <= top) cur = s.id;
+        });
+
+        let curDay = null;
+        rpPaper.querySelectorAll('.rp-day').forEach(d => {
+            if (d.getBoundingClientRect().top <= top) curDay = d.id;
+        });
+
+        rpNav.querySelectorAll('.rp-nav-item').forEach(b => b.classList.toggle('active', b.dataset.target === cur));
+        rpNav.querySelectorAll('.rp-nav-day').forEach(b => b.classList.toggle('active', b.dataset.target === curDay));
+    }
+
+    let spyQueued = false;
+    rpScroll.addEventListener('scroll', () => {
+        if (spyQueued) return;
+        spyQueued = true;
+        requestAnimationFrame(() => { spyQueued = false; updateSpy(); });
+    });
+
+    // ----- build the report -----
     function buildReport() {
-        printRoot.innerHTML = '';
+        rpPaper.innerHTML = '';
+        rpNav.innerHTML = '';
+        rpSections = [];
+
+        rp.querySelector('#rpMonthLabel').textContent = monthLabel();
+        rp.querySelector('#rpBarSub').textContent = client.name;
 
         const key = monthKey();
+        const cur = settings.currency;
 
         const month = items
             .filter(i => i.date.startsWith(key))
-            .sort((a, b) =>
-                `${a.date} ${a.time || ''}`.localeCompare(
-                    `${b.date} ${b.time || ''}`
-                )
-            );
+            .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
 
+        const total = month.length;
         const ready = month.filter(i => status(i).ready).length;
         const noCaption = month.filter(i => !status(i).hasCaption).length;
         const noArtwork = month.filter(i => !status(i).hasArt).length;
 
         const byDay = {};
-
-        month.forEach(i => {
-            (byDay[i.date] = byDay[i.date] || []).push(i);
-        });
-
+        month.forEach(i => { (byDay[i.date] = byDay[i.date] || []).push(i); });
         const dayKeys = Object.keys(byDay).sort();
 
-        // ===== REPORT HEADER =====
-        const head = el('header', 'pr-head');
-
-        head.append(
-            el('span', 'pr-eyebrow', `Content planner · ${client.name}`),
-            el('h1', '', `${monthLabel()} content report`)
-        );
-
+        const approval = loadApprovals()[key];
+        const planned = Number(settings.budget[key]) || 0;
+        const allocated = month.reduce((sum, i) => sum + (Number(i.budget) || 0), 0);
+        const notes = settings.notes[key] || [];
         const theme = (settings.theme[key] || '').trim();
         const tagline = (settings.tagline[key] || '').trim();
 
-        if (theme) {
-            head.appendChild(
-                el('p', 'pr-theme', `Campaign theme: ${theme}`)
-            );
-        }
+        let secNo = 0;
+        const section = (id, title, intro) => {
+            const num = String(++secNo).padStart(2, '0');
+            rpSections.push({ id, title, num });
 
-        if (tagline) {
-            head.appendChild(
-                el('p', 'pr-theme', `Tagline: ${tagline}`)
-            );
-        }
+            const sec = el('section', 'rp-sec');
+            sec.id = id;
 
-        printRoot.appendChild(head);
+            const head = el('div', 'rp-sec-head');
+            head.append(el('span', 'rp-sec-num', num), el('h2', '', title));
+            sec.appendChild(head);
 
-        // ===== OVERALL STATS =====
-        printRoot.appendChild(el('h2', '', 'Overall stats'));
+            if (intro) sec.appendChild(el('p', 'rp-sec-intro', intro));
+            rpPaper.appendChild(sec);
+            return sec;
+        };
 
-        const stats = el('div', 'pr-stats');
+        // ===== COVER =====
+        rpSections.push({ id: 'rp-cover', title: 'Cover', num: '' });
 
-        [
-            ['Posts', month.length],
-            ['Days with posts', dayKeys.length],
-            ['Ready to review', ready],
-            ['Captions needed', noCaption],
-            ['Artwork or video needed', noArtwork]
-        ].forEach(([label, value]) => {
-            const s = el('div', 'pr-stat');
+        const state = approval && approval.status === 'approved'
+            ? ['ok', 'Approved by client']
+            : approval && approval.status === 'submitted'
+                ? ['wait', 'Awaiting client approval']
+                : ['draft', 'Not yet sent to client'];
 
-            s.append(
-                el('strong', '', value),
-                el('span', '', label)
-            );
-
-            stats.appendChild(s);
-        });
-
-        printRoot.appendChild(stats);
-
-        // ===== BUDGET AND APPROVAL STATUS =====
-        const mApproval = loadApprovals()[key];
-
-        const allocated = month.reduce(
-            (sum, i) => sum + (Number(i.budget) || 0),
-            0
+        const cover = el('header', 'rp-cover');
+        cover.id = 'rp-cover';
+        cover.append(
+            el('span', 'rp-eyebrow', 'Monthly content report'),
+            el('h1', '', client.name),
+            el('p', 'rp-period', monthLabel())
         );
 
-        const facts = el('p', 'pr-facts');
+        const meta = el('div', 'rp-cover-meta');
+        meta.append(
+            el('span', 'rp-pill ' + state[0], state[1]),
+            el('span', 'rp-meta-s', `Prepared by ${me.name}`),
+            el('span', 'rp-meta-s', `Generated ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`)
+        );
+        cover.appendChild(meta);
 
-        facts.textContent =
-            `Media budget: ${settings.currency}${money(settings.budget[key])}` +
-            (allocated
-                ? ` (${settings.currency}${money(allocated)} allocated to posts)`
-                : '') +
-            '  ·  ' +
-            (
-                mApproval && mApproval.status === 'approved'
-                    ? `Calendar approved by the client on ${new Date(mApproval.at).toLocaleDateString('en-US', {
-                        month: 'long',
-                        day: 'numeric',
-                        year: 'numeric'
-                    })}`
-                    : mApproval && mApproval.status === 'submitted'
-                        ? 'Calendar sent to the client for approval'
-                        : 'Calendar not yet sent to the client'
-            );
+        if (theme || tagline) {
+            const t = el('div', 'rp-theme');
+            [['Campaign theme', theme], ['Tagline', tagline]].forEach(([label, val]) => {
+                if (!val) return;
+                const b = el('div');
+                b.append(el('span', '', label), el('strong', '', val));
+                t.appendChild(b);
+            });
+            cover.appendChild(t);
+        }
 
-        printRoot.appendChild(facts);
+        rpPaper.appendChild(cover);
 
-        // ===== SUMMARY =====
-        printRoot.appendChild(el('h2', '', 'Summary'));
+        // ===== 01 SUMMARY =====
+        const sum = section('rp-summary', 'Summary');
+
+        const kpis = el('div', 'rp-kpis');
+        [
+            ['Posts planned', total, `across ${plural(dayKeys.length, 'day')}`, ''],
+            ['Ready to review', ready, `${pct(ready, total)}% of posts`, ' hl'],
+            ['Captions needed', noCaption, noCaption ? 'waiting on copy' : 'all written', ''],
+            ['Artwork or video needed', noArtwork, noArtwork ? 'waiting on visuals' : 'all attached', '']
+        ].forEach(([label, value, note, hl]) => {
+            const k = el('div', 'rp-kpi' + hl);
+            k.append(el('span', 'rp-kpi-label', label), el('strong', '', String(value)), el('small', '', note));
+            kpis.appendChild(k);
+        });
+        sum.appendChild(kpis);
+
+        const prog = el('div', 'rp-progress');
+        const progHead = el('div', 'rp-progress-head');
+        progHead.append(el('span', '', 'Review readiness'), el('b', '', `${ready} of ${total} ready`));
+        const progTrack = el('div', 'rp-track big');
+        const progFill = el('i', 'rp-fill');
+        progFill.style.width = `${pct(ready, total)}%`;
+        progTrack.appendChild(progFill);
+        prog.append(progHead, progTrack);
+        sum.appendChild(prog);
 
         let summary;
-
-        if (!month.length) {
+        if (!total) {
             summary = `No content is planned for ${monthLabel()} yet.`;
         } else {
-            const busiest = dayKeys.reduce(
-                (best, d) =>
-                    byDay[d].length > byDay[best].length ? d : best,
-                dayKeys[0]
-            );
-
+            const busiest = dayKeys.reduce((best, d) => (byDay[d].length > byDay[best].length ? d : best), dayKeys[0]);
             const topChannel = tally(month, i => i.channels || [])[0];
 
-            const parts = [
-                `${month.length} post${month.length === 1 ? ' is' : 's are'} planned across ${dayKeys.length} day${dayKeys.length === 1 ? '' : 's'} in ${monthLabel()}.`,
-                `${ready} ${ready === 1 ? 'is' : 'are'} ready for review; ${noCaption} still ${noCaption === 1 ? 'needs a caption' : 'need captions'} and ${noArtwork} ${noArtwork === 1 ? 'needs artwork or a video' : 'need artwork or a video'}.`,
-                `The busiest day is ${prettyDate(busiest)} with ${byDay[busiest].length} post${byDay[busiest].length === 1 ? '' : 's'}.`
-            ];
-
-            if (topChannel) {
-                parts.push(
-                    `The most used channel is ${topChannel[0]} (${topChannel[1]} post${topChannel[1] === 1 ? '' : 's'}).`
-                );
-            }
-
-            summary = parts.join(' ');
+            summary = [
+                `${plural(total, 'post')} ${total === 1 ? 'is' : 'are'} planned across ${plural(dayKeys.length, 'day')} in ${monthLabel()}.`,
+                `${ready} ${ready === 1 ? 'is' : 'are'} ready for review; ${noCaption} ${noCaption === 1 ? 'needs a caption' : 'need captions'} and ${noArtwork} ${noArtwork === 1 ? 'needs artwork or a video' : 'need artwork or a video'}.`,
+                `The busiest day is ${prettyDate(busiest)} with ${plural(byDay[busiest].length, 'post')}.`,
+                topChannel ? `The most used channel is ${topChannel[0]} (${plural(topChannel[1], 'post')}).` : ''
+            ].filter(Boolean).join(' ');
         }
+        sum.appendChild(el('p', 'rp-lead', summary));
 
-        printRoot.appendChild(
-            el('p', 'pr-summary', summary)
-        );
+        const pending = month.filter(i => !status(i).ready);
+        const attn = el('div', 'rp-card');
+        attn.appendChild(el('h4', '', 'Needs attention'));
 
-        // ===== BREAKDOWNS =====
+        if (!pending.length) {
+            attn.appendChild(el('p', 'rp-good', total ? 'Every post is ready for review.' : 'Add content to see what needs attention.'));
+        } else {
+            const ul = el('ul', 'rp-attn');
+            pending.slice(0, 8).forEach(i => {
+                const s = status(i);
+                const li = el('li');
+                li.append(
+                    el('strong', '', i.title || 'Untitled content'),
+                    el('span', 'rp-meta-s', prettyDate(i.date)),
+                    el('span', 'rp-tag', !s.hasCaption && !s.hasArt ? 'Caption + artwork' : !s.hasCaption ? 'Caption' : 'Artwork or video')
+                );
+                ul.appendChild(li);
+            });
+            attn.appendChild(ul);
+            if (pending.length > 8) attn.appendChild(el('p', 'rp-muted', `+ ${pending.length - 8} more not shown`));
+        }
+        sum.appendChild(attn);
+
+        // ===== 02 BREAKDOWN =====
         const goalCounts = {};
+        goals().forEach(g => { goalCounts[g] = 0; });
+        month.forEach(i => { if (i.goal) goalCounts[i.goal] = (goalCounts[i.goal] || 0) + 1; });
 
-        goals().forEach(g => {
-            goalCounts[g] = 0;
-        });
+        const onlyCap = month.filter(i => !status(i).hasCaption && status(i).hasArt).length;
+        const onlyArt = month.filter(i => status(i).hasCaption && !status(i).hasArt).length;
+        const both = month.filter(i => !status(i).hasCaption && !status(i).hasArt).length;
 
-        month.forEach(i => {
-            if (i.goal) {
-                goalCounts[i.goal] = (goalCounts[i.goal] || 0) + 1;
-            }
-        });
-
-        const readiness = [
-            ['Ready to review', ready],
-            [
-                'Needs caption only',
-                month.filter(i => !status(i).hasCaption && status(i).hasArt).length
-            ],
-            [
-                'Needs artwork or video only',
-                month.filter(i => status(i).hasCaption && !status(i).hasArt).length
-            ],
-            [
-                'Needs caption & artwork or video',
-                month.filter(i => !status(i).hasCaption && !status(i).hasArt).length
-            ]
-        ];
-
-        const grid = el('div', 'pr-grid');
-
+        const brk = section('rp-breakdown', 'Channels, categories & goals', 'Where the month’s content is going.');
+        const grid = el('div', 'rp-grid2');
         grid.append(
-            breakdown('Posts by channel', tally(month, i => i.channels || [])),
-            breakdown('Posts by category', tally(month, i => i.category)),
-            breakdown('Posts by business goal', Object.entries(goalCounts)),
-            breakdown('Readiness', readiness)
+            barChart('Posts by channel', tally(month, i => i.channels || []), true),
+            barChart('Posts by category', tally(month, i => i.category)),
+            barChart('Posts by business goal', Object.entries(goalCounts))
         );
 
-        printRoot.appendChild(grid);
+        const rd = el('div', 'rp-card');
+        rd.appendChild(el('h4', '', 'Readiness'));
+        if (!total) {
+            rd.appendChild(el('p', 'rp-muted', 'Nothing to show yet.'));
+        } else {
+            const stack = el('div', 'rp-stack');
+            const legend = el('div', 'rp-legend');
+            [
+                ['Ready to review', ready, 'c-ready'],
+                ['Needs caption', onlyCap, 'c-cap'],
+                ['Needs artwork or video', onlyArt, 'c-art'],
+                ['Needs both', both, 'c-both']
+            ].forEach(([label, n, cls]) => {
+                if (n) {
+                    const seg = el('i', cls);
+                    seg.style.flexGrow = n;
+                    seg.title = `${label}: ${n}`;
+                    stack.appendChild(seg);
+                }
+                const li = el('span', 'rp-legend-item');
+                li.append(el('i', cls), el('span', '', label), el('b', '', String(n)));
+                legend.appendChild(li);
+            });
+            rd.append(stack, legend);
+        }
+        grid.appendChild(rd);
+        brk.appendChild(grid);
 
-        // ===== DAILY CONTENT =====
-        printRoot.appendChild(
-            el('h2', 'pr-daily-title', 'Daily content')
-        );
+        // ===== 03 CALENDAR AT A GLANCE =====
+        const gl = section('rp-glance', 'Calendar at a glance', 'Select a day to jump to its content.');
+        const glWrap = el('div', 'rp-glance');
+
+        const mini = el('div', 'rp-mini');
+        ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(d => mini.appendChild(el('span', 'rp-mini-dow', d)));
+
+        const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+        const dim = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+        for (let i = 0; i < firstDow; i++) mini.appendChild(el('span', 'rp-mini-cell blank'));
+
+        for (let d = 1; d <= dim; d++) {
+            const ds = `${key}-${pad(d)}`;
+            const n = (byDay[ds] || []).length;
+            const cell = el(n ? 'button' : 'span', 'rp-mini-cell' + (n ? ` has lv${Math.min(n, 4)}` : ''));
+            cell.appendChild(el('b', '', String(d)));
+
+            if (n) {
+                cell.type = 'button';
+                cell.appendChild(el('small', '', String(n)));
+                cell.title = `${prettyDate(ds)}: ${plural(n, 'post')}`;
+                cell.addEventListener('click', () => goTo('rp-day-' + ds));
+            }
+            mini.appendChild(cell);
+        }
+        glWrap.appendChild(mini);
+
+        const facts = el('div', 'rp-card rp-facts');
+        facts.appendChild(el('h4', '', 'Highlights'));
+
+        const topCh = tally(month, i => i.channels || [])[0];
+        const busiestDay = dayKeys.length
+            ? dayKeys.reduce((best, d) => (byDay[d].length > byDay[best].length ? d : best), dayKeys[0])
+            : null;
+
+        [
+            ['Busiest day', busiestDay ? `${prettyDate(busiestDay)} · ${plural(byDay[busiestDay].length, 'post')}` : '—'],
+            ['First post', dayKeys.length ? prettyDate(dayKeys[0]) : '—'],
+            ['Last post', dayKeys.length ? prettyDate(dayKeys[dayKeys.length - 1]) : '—'],
+            ['Average per active day', dayKeys.length ? (total / dayKeys.length).toFixed(1) : '—'],
+            ['Top channel', topCh ? `${topCh[0]} · ${topCh[1]}` : '—']
+        ].forEach(([label, value]) => {
+            const row = el('div', 'rp-fact');
+            row.append(el('span', '', label), el('b', '', value));
+            facts.appendChild(row);
+        });
+
+        glWrap.appendChild(facts);
+        gl.appendChild(glWrap);
+
+        // ===== 04 DAILY CONTENT =====
+        const daily = section('rp-daily', 'Daily content', total ? `${plural(total, 'post')} in date order.` : '');
 
         if (!dayKeys.length) {
-            printRoot.appendChild(
-                el('p', 'pr-muted', 'Nothing has been planned for this month.')
-            );
+            daily.appendChild(el('p', 'rp-muted', 'Nothing has been planned for this month.'));
         }
 
-        dayKeys.forEach(dateStr => {
-            const list = byDay[dateStr];
-            const d = new Date(`${dateStr}T00:00:00`);
+        dayKeys.forEach(ds => {
+            const list = byDay[ds];
+            const d = new Date(`${ds}T00:00:00`);
 
-            const day = el('section', 'pr-day');
-            const dh = el('div', 'pr-day-head');
+            const day = el('div', 'rp-day');
+            day.id = 'rp-day-' + ds;
 
+            const dh = el('div', 'rp-day-head');
             dh.append(
-                el('h3', '', d.toLocaleDateString('en-US', {
-                    weekday: 'long',
-                    month: 'long',
-                    day: 'numeric'
-                })),
-                el('span', '', `${list.length} post${list.length === 1 ? '' : 's'}`)
+                el('h3', '', d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })),
+                el('span', '', plural(list.length, 'post'))
             );
-
             day.appendChild(dh);
 
             list.forEach(it => {
                 const s = status(it);
-                const post = el('article', 'pr-post');
+                const post = el('article', 'rp-post');
 
                 if (it.artwork) {
                     const img = document.createElement('img');
+                    img.className = 'rp-thumb';
                     img.src = it.artwork;
                     img.alt = '';
                     post.appendChild(img);
+                } else {
+                    post.appendChild(el('div', 'rp-thumb empty', it.videoUrl ? 'Video' : 'No artwork'));
                 }
 
-                const body = el('div', 'pr-post-body');
-                const top = el('div', 'pr-post-top');
+                const body = el('div', 'rp-post-body');
 
+                const top = el('div', 'rp-post-top');
                 top.append(
                     el('strong', '', it.title || 'Untitled content'),
-                    el(
-                        'span',
-                        'pr-badge' + (s.ready ? ' ok' : ''),
-                        readinessLabel(s)
-                    )
+                    el('span', 'rp-badge' + (s.ready ? ' ok' : ''), s.ready ? 'Ready' : (!s.hasCaption && !s.hasArt ? 'Needs caption & artwork' : !s.hasCaption ? 'Needs caption' : 'Needs artwork or video'))
                 );
+                body.appendChild(top);
 
-                const meta = [
+                body.appendChild(el('p', 'rp-meta-s', [
                     formatTime(it.time),
-                    (it.channels || []).join(', ') || 'No channels',
                     it.category,
                     it.goal ? `Goal: ${it.goal}` : '',
-                    it.budget ? `Budget: ${settings.currency}${money(it.budget)}` : '',
-                    it.videoUrl ? `Video: ${it.videoUrl}` : ''
-                ].filter(Boolean).join(' · ');
+                    it.budget ? `Budget: ${cur}${money(it.budget)}` : ''
+                ].filter(Boolean).join(' · ')));
 
-                body.append(
-                    top,
-                    el('p', 'pr-meta', meta),
-                    el(
-                        'p',
-                        'pr-caption' + (s.hasCaption ? '' : ' pr-muted'),
-                        s.hasCaption ? it.caption : 'No caption yet.'
-                    )
-                );
+                const chs = el('div', 'rp-chs');
+                (it.channels || []).forEach(name => {
+                    const chip = el('span', 'rp-ch');
+                    chip.append(channelIcon(name), el('span', '', name));
+                    chs.appendChild(chip);
+                });
+                if (!(it.channels || []).length) chs.appendChild(el('span', 'rp-meta-s', 'No channels'));
+                body.appendChild(chs);
+
+                body.appendChild(el('p', 'rp-caption' + (s.hasCaption ? '' : ' empty'), s.hasCaption ? it.caption : 'No caption yet.'));
+
+                if (it.videoUrl) {
+                    const a = el('a', 'rp-link', it.videoUrl);
+                    a.href = it.videoUrl;
+                    a.target = '_blank';
+                    a.rel = 'noopener';
+                    body.appendChild(a);
+                }
 
                 post.appendChild(body);
                 day.appendChild(post);
             });
 
-            printRoot.appendChild(day);
+            daily.appendChild(day);
         });
 
-        // ===== REPORT FOOTER =====
-        printRoot.appendChild(
-            el(
-                'footer',
-                'pr-foot',
-                `Generated ${new Date().toLocaleString('en-US', {
-                    month: 'long',
-                    day: 'numeric',
-                    year: 'numeric',
-                    hour: 'numeric',
-                    minute: '2-digit'
-                })} · OnePoint`
-            )
-        );
+        // ===== 05 BUDGET & APPROVAL =====
+        const bud = section('rp-budget', 'Budget & approval');
+
+        const remaining = planned - allocated;
+        const bk = el('div', 'rp-kpis three');
+        [
+            ['Planned media budget', `${cur}${money(planned)}`, 'for the month', ''],
+            ['Allocated to posts', `${cur}${money(allocated)}`, `${plural(month.filter(i => i.budget).length, 'post')} with a budget`, ''],
+            [remaining < 0 ? 'Over budget by' : 'Remaining', `${cur}${money(Math.abs(remaining))}`, planned ? `${pct(allocated, planned)}% allocated` : 'no budget set', remaining < 0 ? ' warn' : '']
+        ].forEach(([label, value, note, cls]) => {
+            const k = el('div', 'rp-kpi' + cls);
+            k.append(el('span', 'rp-kpi-label', label), el('strong', '', value), el('small', '', note));
+            bk.appendChild(k);
+        });
+        bud.appendChild(bk);
+
+        if (planned) {
+            const bt = el('div', 'rp-track big' + (allocated > planned ? ' over' : ''));
+            const bf = el('i', 'rp-fill');
+            bf.style.width = `${Math.min(100, pct(allocated, planned))}%`;
+            bt.appendChild(bf);
+            bud.appendChild(bt);
+        }
+
+        const budgeted = month.filter(i => i.budget);
+        if (budgeted.length) {
+            const tbl = el('div', 'rp-card');
+            tbl.appendChild(el('h4', '', 'Post budgets'));
+            budgeted.forEach(i => {
+                const row = el('div', 'rp-line');
+                row.append(
+                    el('span', '', `${prettyDate(i.date)} · ${i.title || 'Untitled content'}`),
+                    el('b', '', `${cur}${money(i.budget)}`)
+                );
+                tbl.appendChild(row);
+            });
+            bud.appendChild(tbl);
+        }
+
+        const ap = el('div', 'rp-card rp-approval');
+        ap.appendChild(el('h4', '', 'Client approval'));
+        const apRow = el('div', 'rp-approval-row');
+        apRow.appendChild(el('span', 'rp-pill ' + state[0], state[1]));
+        apRow.appendChild(el('span', 'rp-meta-s',
+            approval && approval.status === 'approved' && approval.at
+                ? `Approved on ${new Date(approval.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
+                : approval && approval.status === 'submitted'
+                    ? 'The calendar has been sent and is waiting for the client.'
+                    : 'Send the calendar for review from the review bar.'));
+        ap.appendChild(apRow);
+        bud.appendChild(ap);
+
+        if (notes.length) {
+            const nt = el('div', 'rp-card');
+            nt.appendChild(el('h4', '', 'Team notes'));
+            notes.forEach(n => {
+                const row = el('div', 'rp-note');
+                row.appendChild(el('p', '', n.text));
+                row.appendChild(el('span', 'rp-meta-s',
+                    (n.by ? `${n.by} · ` : '') +
+                    new Date(n.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })));
+                nt.appendChild(row);
+            });
+            bud.appendChild(nt);
+        }
+
+        // ===== FOOTER =====
+        rpPaper.appendChild(el('footer', 'rp-foot',
+            `${client.name} · ${monthLabel()} content report · Generated ${new Date().toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })} · OnePoint`));
+
+        // ===== SIDEBAR NAV =====
+        rpSections.forEach(s => {
+            const b = el('button', 'rp-nav-item');
+            b.type = 'button';
+            b.dataset.target = s.id;
+            if (s.num) b.appendChild(el('span', 'rp-nav-num', s.num));
+            b.appendChild(el('span', '', s.title));
+            b.addEventListener('click', () => goTo(s.id));
+            rpNav.appendChild(b);
+
+            if (s.id === 'rp-daily' && dayKeys.length) {
+                const sub = el('div', 'rp-nav-days');
+                dayKeys.forEach(ds => {
+                    const d = new Date(`${ds}T00:00:00`);
+                    const db = el('button', 'rp-nav-day');
+                    db.type = 'button';
+                    db.dataset.target = 'rp-day-' + ds;
+                    db.append(
+                        el('span', '', d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })),
+                        el('b', '', String(byDay[ds].length))
+                    );
+                    db.addEventListener('click', () => goTo('rp-day-' + ds));
+                    sub.appendChild(db);
+                });
+                rpNav.appendChild(sub);
+            }
+        });
+
+        refreshIcons();
+        updateSpy();
     }
 
-    // ===== PRINT REPORT =====
-    function printReport() {
+    // ----- open, close, month arrows, print -----
+    function openReport() {
         buildReport();
+        rp.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        rpScroll.scrollTop = 0;
+        updateSpy();
+        rp.querySelector('#rpClose').focus();
+    }
 
+    function closeReport() {
+        rp.classList.add('hidden');
+        document.body.style.overflow = '';
+    }
+
+    function shiftReportMonth(delta) {
+        viewMonth += delta;
+        if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+        if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+        renderAll();
+        buildReport();
+        rpScroll.scrollTop = 0;
+    }
+
+    function printReport() {
         const prevTitle = document.title;
-
         document.title = `${client.name} - ${monthLabel()} content report`;
 
         const restore = () => {
             document.title = prevTitle;
             window.removeEventListener('afterprint', restore);
         };
-
         window.addEventListener('afterprint', restore);
 
         // Wait for artwork thumbnails to decode before printing.
-        const imgs = [...printRoot.querySelectorAll('img')].map(img =>
+        const imgs = [...rpPaper.querySelectorAll('img')].map(img =>
             img.decode ? img.decode().catch(() => {}) : null
         );
 
         Promise.all(imgs).then(() => window.print());
     }
 
-    $('printReportBtn').addEventListener('click', printReport);
+    rp.querySelector('#rpClose').addEventListener('click', closeReport);
+    rp.querySelector('#rpPrev').addEventListener('click', () => shiftReportMonth(-1));
+    rp.querySelector('#rpNext').addEventListener('click', () => shiftReportMonth(1));
+    rp.querySelector('#rpPrint').addEventListener('click', printReport);
+
+    document.addEventListener('keydown', (e) => {
+        if (rp.classList.contains('hidden')) return;
+        if (e.key === 'Escape') closeReport();
+        if (e.key === 'ArrowLeft' && e.altKey) shiftReportMonth(-1);
+        if (e.key === 'ArrowRight' && e.altKey) shiftReportMonth(1);
+    });
+
+        $('printReportBtn').addEventListener('click', openReport);
 
     // ===== INITIALIZE CALENDAR =====
     renderAll();
