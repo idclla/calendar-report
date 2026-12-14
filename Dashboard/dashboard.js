@@ -1,3 +1,4 @@
+
 /* Dashboard: account menu (change password, sign out), client cards, and Add client.
    Reads and writes the same data as the rest of the app (localStorage "cc-portal-v2").
    Wrapped in a function so its names can't clash with sidebar.js or other scripts.
@@ -75,6 +76,26 @@
 .cm-creds b{font-weight:600;word-break:break-all;text-align:right}
 .cm-toast{position:fixed;left:50%;bottom:24px;z-index:10000;padding:10px 18px;border-radius:9px;background:#1c1c1e;color:#fff;font-size:11px;opacity:0;pointer-events:none;transform:translate(-50%,16px);transition:opacity .2s ease,transform .2s ease}
 .cm-toast.show{opacity:1;transform:translate(-50%,0)}
+/* Client logo upload and preview */
+.cm-logo-field{display:grid;gap:9px}
+.cm-logo-preview{display:flex;align-items:center;gap:12px;min-width:0}
+.cm-logo-thumb{width:64px;height:64px;flex:none;display:grid;place-items:center;overflow:hidden;border:1px dashed #d8d8d8;border-radius:12px;background:#f7f7f7;color:#999}
+.cm-logo-thumb img{width:100%;height:100%;object-fit:contain;background:#fff}
+.cm-logo-thumb svg{width:22px;height:22px}
+.cm-logo-copy{display:grid;gap:4px;min-width:0}
+.cm-logo-copy strong{font-size:11px;font-weight:600;color:#444}
+.cm-logo-copy span{font-size:10px;line-height:1.5;color:#959595}
+.cm-logo-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cm-logo-actions input{display:none}
+.cm-logo-actions .cm-btn{padding:7px 10px}
+.cm-logo-remove{display:none}
+.cm-logo-remove.visible{display:inline-flex}
+.client-avatar.has-logo{padding:3px;background:#fff;border:1px solid #ededed;overflow:hidden}
+.client-avatar.has-logo img{width:100%;height:100%;object-fit:contain;border-radius:7px}
+html[data-theme=dark] .cm-logo-thumb{background:#111113;border-color:#414149;color:#777}
+html[data-theme=dark] .cm-logo-thumb img{background:#fff}
+html[data-theme=dark] .cm-logo-copy strong{color:#ececee}
+html[data-theme=dark] .client-avatar.has-logo{background:#fff;border-color:#34343a}
 @media(max-width:600px){.cm-row{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.cm-toast{transition:none}}`;
 
@@ -188,7 +209,7 @@
        CLIENT CARDS
     ======================================== */
 
-        /* Reads the same storage the calendar saves to. */
+    /* Reads the same storage the calendar saves to. */
     function readStore(key, fallback) {
         try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
     }
@@ -248,7 +269,7 @@
         return `
         <article class="dashboard-card client-card">
             <div class="client-head">
-                <div class="client-avatar" aria-hidden="true">${esc(initials)}</div>
+                <div class="client-avatar${client.logo ? " has-logo" : ""}" aria-hidden="true">${client.logo ? `<img src="${esc(client.logo)}" alt="">` : esc(initials)}</div>
                 <div class="client-id">
                     <h3>${esc(name)}</h3>
                     <p>${esc(client.email || '')}</p>
@@ -347,9 +368,36 @@
         return { name, email, password, phone, website };
     }
 
+    /* Resize and compress uploaded logos before storing them in localStorage. */
+    function compressClientLogo(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('File read failed'));
+            reader.onload = () => {
+                const img = new Image();
+                img.onerror = () => reject(new Error('Image decode failed'));
+                img.onload = () => {
+                    const max = 320;
+                    const scale = Math.min(1, max / Math.max(img.width, img.height));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(img.width * scale));
+                    canvas.height = Math.max(1, Math.round(img.height * scale));
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return reject(new Error('Canvas unavailable'));
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    resolve(canvas.toDataURL('image/webp', 0.82));
+                };
+                img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
     function openClientForm() {
         if (me.role !== 'pm') return;
 
+        let selectedLogo = "";
         const sheet = openModal(`
             <div class="cm-head">
                 <div><h2>Add client</h2><p>Create their login, then share the details with them.</p></div>
@@ -358,6 +406,23 @@
             <form class="cm-form" id="clientForm" novalidate>
                 <label>Client name<input id="cf-name" autocomplete="off"></label>
                 <label>Login email<input id="cf-email" type="email" autocomplete="off"></label>
+                <div class="cm-logo-field">
+                    <label>Client logo / profile image <em>Optional</em></label>
+                    <div class="cm-logo-preview">
+                        <div class="cm-logo-thumb" id="cf-logo-preview" aria-label="Logo preview">
+                            <i data-lucide="image"></i>
+                        </div>
+                        <div class="cm-logo-copy">
+                            <strong>Use the client's official logo</strong>
+                            <span>PNG, JPG or WebP. It will appear on their client card.</span>
+                            <div class="cm-logo-actions">
+                                <input id="cf-logo" type="file" accept="image/png,image/jpeg,image/webp">
+                                <button type="button" class="cm-btn" data-logo-upload><i data-lucide="upload"></i> Upload logo</button>
+                                <button type="button" class="cm-btn cm-logo-remove" id="cf-logo-remove" data-logo-remove>Remove</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <div class="cm-row">
                     <label>Contact number <em>Optional</em>
                         <input id="cf-phone" type="tel" autocomplete="off" placeholder="e.g. +63 912 345 6789">
@@ -385,6 +450,41 @@
         sheet.addEventListener('click', e => {
             if (e.target.closest('[data-gen]')) $('#cf-pw', sheet).value = genPw();
             else if (e.target.closest('[data-copy]')) copyLogin($('#cf-email', sheet).value.trim(), $('#cf-pw', sheet).value.trim());
+            else if (e.target.closest('[data-logo-upload]')) $('#cf-logo', sheet).click();
+            else if (e.target.closest('[data-logo-remove]')) {
+                selectedLogo = '';
+                $('#cf-logo', sheet).value = '';
+                $('#cf-logo-preview', sheet).innerHTML = '<i data-lucide="image"></i>';
+                $('#cf-logo-remove', sheet).classList.remove('visible');
+                icons();
+            }
+        });
+
+        $('#cf-logo', sheet).addEventListener('change', async e => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const err = $('#cf-err', sheet);
+            err.textContent = '';
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                err.textContent = 'Choose a PNG, JPG or WebP image.';
+                e.target.value = '';
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                err.textContent = 'The logo must be 5 MB or smaller.';
+                e.target.value = '';
+                return;
+            }
+
+            try {
+                selectedLogo = await compressClientLogo(file);
+                $('#cf-logo-preview', sheet).innerHTML = `<img src="${selectedLogo}" alt="Selected client logo">`;
+                $('#cf-logo-remove', sheet).classList.add('visible');
+            } catch (error) {
+                selectedLogo = '';
+                e.target.value = '';
+                err.textContent = 'Could not read that image. Please try another file.';
+            }
         });
 
         $('#clientForm', sheet).addEventListener('submit', e => {
@@ -412,7 +512,8 @@
                 pwChanged: false,
                 pmId: me.id,   // a project manager's new clients are always theirs
                 phone: result.phone,
-                website: result.website
+                website: result.website,
+                logo: selectedLogo
             });
 
             if (!saveData(data)) { err.textContent = 'Storage is full. The client could not be saved.'; return; }
@@ -453,7 +554,7 @@
         if (e.target.id === 'clientSearch') renderClients();
     });
     /* Keep the cards current if another tab changes the data */
-        window.addEventListener('storage', e => {
+    window.addEventListener('storage', e => {
         if (e.key === DATA_KEY || (e.key || '').startsWith('onepoint-content-')) renderClients();
     });
     /* Refresh when you come back with the browser's Back button */

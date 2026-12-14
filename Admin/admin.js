@@ -63,6 +63,31 @@
         /^https?:\/\//i.test(u || '') ? u : ''
     );
 
+    /* Resize and compress client logos before saving them in account storage. */
+    function compressClientLogo(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('File read failed'));
+            reader.onload = () => {
+                const img = new Image();
+                img.onerror = () => reject(new Error('Image decode failed'));
+                img.onload = () => {
+                    const max = 320;
+                    const scale = Math.min(1, max / Math.max(img.width, img.height));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(img.width * scale));
+                    canvas.height = Math.max(1, Math.round(img.height * scale));
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return reject(new Error('Canvas unavailable'));
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    resolve(canvas.toDataURL('image/webp', 0.82));
+                };
+                img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
     const contact = c => [
         c.phone ? esc(c.phone) : '',
         safeUrl(c.website)
@@ -115,11 +140,18 @@
 
             return `
                 <div class="ad-row">
-                    <div class="ad-id">
-                        <b>${esc(u.name)}</b>
-                        <span>
-                            ${esc(u.email)}
-                            ${tab === 'client' ? contact(u) : ''}
+                    <div class="ad-id${tab === 'client' ? ' ad-client-id' : ''}">
+                        ${tab === 'client' ? `
+                            <span class="ad-client-avatar">
+                                ${u.logo ? `<img src="${esc(u.logo)}" alt="">` : esc((u.name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?')}
+                            </span>
+                        ` : ''}
+                        <span class="ad-id-copy">
+                            <b>${esc(u.name)}</b>
+                            <span>
+                                ${esc(u.email)}
+                                ${tab === 'client' ? contact(u) : ''}
+                            </span>
                         </span>
                     </div>
 
@@ -231,6 +263,26 @@
                     </label>
 
                     ${isC ? `
+                        <div class="ad-logo-field">
+                            <label>Client logo / profile image <em>Optional</em></label>
+                            <div class="ad-logo-preview">
+                                <div class="ad-logo-thumb" id="ad-logo-preview">
+                                    ${u.logo ? `<img src="${esc(u.logo)}" alt="Client logo preview">` : '<span class="ad-logo-placeholder">＋</span>'}
+                                </div>
+                                <div class="ad-logo-copy">
+                                    <strong>Upload the client's logo</strong>
+                                    <small>PNG, JPG or WebP. Maximum 5 MB.</small>
+                                    <div class="ad-logo-actions">
+                                        <input id="ad-logo-file" type="file" accept="image/png,image/jpeg,image/webp">
+                                        <button type="button" class="ad-btn" data-logo-upload>Upload logo</button>
+                                        <button type="button" class="ad-btn danger" data-logo-remove ${u.logo ? '' : 'hidden'}>Remove</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    ${isC ? `
                         <div class="ad-r2">
                             <label>
                                 Contact number <em>Optional</em>
@@ -329,6 +381,38 @@
         document.body.appendChild(m);
         document.addEventListener('keydown', onKey);
 
+        let selectedLogo = isC ? (u.logo || '') : '';
+        const logoInput = isC ? $('#ad-logo-file') : null;
+
+        if (isC) {
+            logoInput.addEventListener('change', async e => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const error = $('#ad-err');
+                error.textContent = '';
+
+                if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                    error.textContent = 'Choose a PNG, JPG or WebP image.';
+                    e.target.value = '';
+                    return;
+                }
+                if (file.size > 5 * 1024 * 1024) {
+                    error.textContent = 'The logo must be 5 MB or smaller.';
+                    e.target.value = '';
+                    return;
+                }
+
+                try {
+                    selectedLogo = await compressClientLogo(file);
+                    $('#ad-logo-preview').innerHTML = `<img src="${selectedLogo}" alt="Client logo preview">`;
+                    $('[data-logo-remove]', m).hidden = false;
+                } catch (error) {
+                    error.textContent = 'Could not read that image. Please try another file.';
+                    e.target.value = '';
+                }
+            });
+        }
+
         $('#ad-n').focus();
 
         m.addEventListener('click', e => {
@@ -336,7 +420,14 @@
                 return closeModal();
             }
 
-            if (e.target.closest('[data-gen]')) {
+            if (e.target.closest('[data-logo-upload]')) {
+                $('#ad-logo-file').click();
+            } else if (e.target.closest('[data-logo-remove]')) {
+                selectedLogo = '';
+                $('#ad-logo-file').value = '';
+                $('#ad-logo-preview').innerHTML = '<span class="ad-logo-placeholder">＋</span>';
+                $('[data-logo-remove]', m).hidden = true;
+            } else if (e.target.closest('[data-gen]')) {
                 $('#ad-p').value = Auth.genPw();
             } else if (e.target.closest('[data-copy]')) {
                 copyLogin();
@@ -347,7 +438,7 @@
 
         $('#adForm').addEventListener('submit', e => {
             e.preventDefault();
-            saveUser(kind, id ? +id : null);
+            saveUser(kind, id ? +id : null, selectedLogo);
         });
     }
 
@@ -387,7 +478,7 @@
        SAVE USER
     ======================================== */
 
-    function saveUser(kind, id) {
+    function saveUser(kind, id, clientLogo = '') {
         const d = Auth.load();
         const isC = kind === 'client';
         const list = listFor(d, kind);
@@ -474,7 +565,8 @@
                 website,
                 pmId: $('#ad-m').value
                     ? +$('#ad-m').value
-                    : null
+                    : null,
+                logo: clientLogo
             };
         }
 
