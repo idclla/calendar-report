@@ -2357,3 +2357,22 @@ html[data-theme="dark"] .cl-un-card:hover {
         grid-template-columns: 1fr;
     }
 }
+
+/* ===== Notification badge: always visible ===== */
+:root {
+    --primary: var(--c-accent);
+}
+
+html[data-theme] body .nf-badge {
+    background: #d4202c !important;
+    color: #ffffff !important;
+}
+
+html[data-theme="light"] body .nf-badge {
+    border: 2px solid #ffffff;
+}
+
+html[data-theme="dark"] body .nf-badge {
+    background: #e3263e !important;
+    border: 2px solid #202024;
+}
