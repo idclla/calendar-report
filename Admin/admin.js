@@ -1,4 +1,3 @@
-
 /* Admin page: manage project managers, executives and clients.
    Only a signed-in administrator can open this page. */
 (() => {
@@ -15,6 +14,30 @@
         '>': '&gt;',
         '"': '&quot;'
     }[c]));
+
+    /* Styles for the "social media & links" rows (kept here so admin.css doesn't need to change) */
+    (function addSocialStyles() {
+        const s = document.createElement('style');
+        s.textContent = `
+.ad-soc-field{display:flex;flex-direction:column;gap:9px}
+.ad-soc-title{color:#454a55;font-size:11px;font-weight:600}
+.ad-soc-title em{margin-left:4px;color:#a1a5ae;font-size:10px;font-style:normal;font-weight:400}
+#ad-soc-list{display:flex;flex-direction:column;gap:8px}
+.ad-soc-row{display:grid;grid-template-columns:38px 130px minmax(0,1fr) 32px;align-items:center;gap:8px}
+.ad-soc-ico{width:38px;height:38px;display:grid;place-items:center;border:1px solid #eaebef;border-radius:8px;background:#fff}
+.ad-soc-ico svg{width:17px;height:17px}
+#adForm .ad-soc-row select,#adForm .ad-soc-row input{height:38px}
+.ad-soc-del{width:32px;height:32px;border:0;border-radius:7px;background:#f5f6f8;color:#737987;font-size:18px;line-height:1;cursor:pointer}
+.ad-soc-del:hover{background:#fff0f1;color:#d4202c}
+.ad-soc-add{align-self:flex-start}
+@media(max-width:560px){
+.ad-soc-row{grid-template-columns:38px minmax(0,1fr) 32px}
+.ad-soc-url{grid-column:2;grid-row:1}
+.ad-soc-del{grid-column:3;grid-row:1}
+.ad-soc-sel{grid-column:2/4;grid-row:2}
+}`;
+        document.head.appendChild(s);
+    })();
 
     const admins = () => (
         typeof ADMIN_ACCOUNTS !== 'undefined' ? ADMIN_ACCOUNTS : []
@@ -86,6 +109,31 @@
             };
             reader.readAsDataURL(file);
         });
+    }
+
+    /* One row of the "social media & links" list in the client form */
+    function socialRow(s = {}) {
+        const url = s.url || '';
+        const picked = s.platform && Social.guess(url) !== s.platform ? s.platform : '';
+        const shown = picked || Social.guess(url);
+        return `
+            <div class="ad-soc-row">
+                <span class="ad-soc-ico" data-ico style="color:${Social.color(shown) || '#555'}">${Social.icon(shown)}</span>
+                <select class="ad-soc-sel" aria-label="Platform">
+                    <option value="">Auto-detect</option>
+                    ${Social.PLATFORMS.map(p => `<option value="${p.key}" ${p.key === picked ? 'selected' : ''}>${p.label}</option>`).join('')}
+                </select>
+                <input class="ad-soc-url" type="text" inputmode="url" autocomplete="off"
+                    placeholder="Paste the link, e.g. instagram.com/yourbrand" value="${esc(url)}">
+                <button type="button" class="ad-soc-del" data-soc-remove aria-label="Remove link">×</button>
+            </div>`;
+    }
+
+    function refreshSocialIcon(row) {
+        const key = row.querySelector('.ad-soc-sel').value || Social.guess(row.querySelector('.ad-soc-url').value);
+        const ico = row.querySelector('[data-ico]');
+        ico.innerHTML = Social.icon(key);
+        ico.style.color = Social.color(key) || '#555';
     }
 
     const contact = c => [
@@ -305,6 +353,15 @@
                             </label>
                         </div>
 
+                        <div class="ad-soc-field">
+                            <span class="ad-soc-title">Social media &amp; links <em>Optional</em></span>
+                            <div id="ad-soc-list">
+                                ${(Array.isArray(u.socials) ? u.socials : []).map(socialRow).join('')}
+                            </div>
+                            <button type="button" class="ad-btn ad-soc-add" data-soc-add>+ Add social media platform</button>
+                            <small class="ad-hint">Just paste the link. The icon is picked automatically and is all the project manager will see.</small>
+                        </div>
+
                         <label>
                             Assigned project manager
 
@@ -323,15 +380,15 @@
                     ` : ''}
 
                     ${own
-                        ? '<p class="ad-note">They have set their own password. Generate a new temporary one only if they need a reset.</p>'
-                        : ''
-                    }
+                ? '<p class="ad-note">They have set their own password. Generate a new temporary one only if they need a reset.</p>'
+                : ''
+            }
 
                     <label>
                         ${own
-                            ? 'New temporary password (optional)'
-                            : 'Temporary password'
-                        }
+                ? 'New temporary password (optional)'
+                : 'Temporary password'
+            }
 
                         <span class="ad-pwrow">
                             <input
@@ -356,9 +413,9 @@
 
                     <div class="ad-acts">
                         ${id
-                            ? '<button type="button" class="ad-btn danger" data-del>Delete</button>'
-                            : ''
-                        }
+                ? '<button type="button" class="ad-btn danger" data-del>Delete</button>'
+                : ''
+            }
 
                         <span class="ad-sp"></span>
 
@@ -406,7 +463,7 @@
                     selectedLogo = await compressClientLogo(file);
                     $('#ad-logo-preview').innerHTML = `<img src="${selectedLogo}" alt="Client logo preview">`;
                     $('[data-logo-remove]', m).hidden = false;
-                } catch (error) {
+                } catch (readError) {
                     error.textContent = 'Could not read that image. Please try another file.';
                     e.target.value = '';
                 }
@@ -414,6 +471,15 @@
         }
 
         $('#ad-n').focus();
+
+        if (isC) {
+            const onSocialChange = e => {
+                const row = e.target.closest('.ad-soc-row');
+                if (row) refreshSocialIcon(row);
+            };
+            m.addEventListener('input', onSocialChange);
+            m.addEventListener('change', onSocialChange);
+        }
 
         m.addEventListener('click', e => {
             if (e.target === m || e.target.closest('[data-close]')) {
@@ -427,6 +493,12 @@
                 $('#ad-logo-file').value = '';
                 $('#ad-logo-preview').innerHTML = '<span class="ad-logo-placeholder">＋</span>';
                 $('[data-logo-remove]', m).hidden = true;
+            } else if (e.target.closest('[data-soc-add]')) {
+                const list = $('#ad-soc-list');
+                list.insertAdjacentHTML('beforeend', socialRow());
+                list.lastElementChild.querySelector('.ad-soc-url').focus();
+            } else if (e.target.closest('[data-soc-remove]')) {
+                e.target.closest('.ad-soc-row').remove();
             } else if (e.target.closest('[data-gen]')) {
                 $('#ad-p').value = Auth.genPw();
             } else if (e.target.closest('[data-copy]')) {
@@ -550,7 +622,7 @@
 
                 try {
                     ok = /\./.test(new URL(website).hostname);
-                } catch (x) {}
+                } catch (x) { }
 
                 if (!ok) {
                     return fail(
@@ -560,9 +632,34 @@
                 }
             }
 
+            /* Social media links: blank rows are skipped, duplicates are merged */
+            const socials = [];
+            const seenLinks = new Set();
+
+            for (const row of document.querySelectorAll('#ad-soc-list .ad-soc-row')) {
+                const input = row.querySelector('.ad-soc-url');
+                const raw = input.value.trim();
+                if (!raw) continue;
+
+                const link = Social.normalize(raw);
+                if (!link) {
+                    $('#ad-err').textContent = 'One of the social media links isn’t a valid web address.';
+                    input.focus();
+                    return;
+                }
+                if (seenLinks.has(link)) continue;
+                seenLinks.add(link);
+
+                socials.push({
+                    platform: row.querySelector('.ad-soc-sel').value || Social.guess(link),
+                    url: link
+                });
+            }
+
             extra = {
                 phone,
                 website,
+                socials,
                 pmId: $('#ad-m').value
                     ? +$('#ad-m').value
                     : null,

@@ -1,4 +1,3 @@
-
 /* Dashboard: account menu (change password, sign out), client cards, and Add client.
    Reads and writes the same data as the rest of the app (localStorage "cc-portal-v2").
    Wrapped in a function so its names can't clash with sidebar.js or other scripts.
@@ -32,7 +31,7 @@
     }
 
     /* ========================================
-       STYLES (menu + pop-up forms)
+       STYLES (menu + pop-up forms + client social icons)
     ======================================== */
     const CSS = `
 .account{position:relative}
@@ -96,7 +95,34 @@ html[data-theme=dark] .cm-logo-thumb{background:#111113;border-color:#414149;col
 html[data-theme=dark] .cm-logo-thumb img{background:#fff}
 html[data-theme=dark] .cm-logo-copy strong{color:#ececee}
 html[data-theme=dark] .client-avatar.has-logo{background:#fff;border-color:#34343a}
-@media(max-width:600px){.cm-row{grid-template-columns:1fr}}
+/* Social media icons on the client cards (links come from the admin page) */
+.client-socials{display:flex;flex-wrap:wrap;gap:8px;margin-top:-6px}
+.client-social{width:30px;height:30px;display:grid;place-items:center;border:1px solid #e8e8e8;border-radius:8px;background:#fff;color:var(--soc,#555);transition:border-color .15s ease,transform .15s ease}
+.client-social svg{width:15px;height:15px}
+.client-social:hover{border-color:currentColor;transform:translateY(-1px)}
+html[data-theme=dark] .client-social{background:#202025;border-color:#383840;color:var(--soc,#c8c8ce)}
+.cm-soc-field{display:grid;gap:9px}
+.cm-soc-title{color:#444;font-size:11px;font-weight:600}
+.cm-soc-title em{margin-left:4px;color:#a3a3a3;font-size:10px;font-style:normal;font-weight:400}
+.cm-soc-list{display:grid;gap:8px}
+.cm-soc-row{display:grid;grid-template-columns:38px 124px minmax(0,1fr) 30px;align-items:center;gap:8px}
+.cm-soc-ico{width:38px;height:38px;display:grid;place-items:center;border:1px solid #e0e0e0;border-radius:9px;background:#fff}
+.cm-soc-ico svg{width:17px;height:17px}
+.cm-soc-row select{width:100%;height:38px;padding:0 8px;border:1px solid #e0e0e0;border-radius:9px;background:#fff;color:#2f2f2f;font:inherit;font-size:12px}
+.cm-soc-row select:focus{outline:none;border-color:#d4202c}
+.cm-soc-row input{height:38px}
+.cm-soc-del{width:30px;height:30px;border:0;border-radius:8px;background:none;color:#777;font-size:18px;line-height:1;cursor:pointer}
+.cm-soc-del:hover{background:#fdeced;color:#d4202c}
+.cm-soc-add{justify-self:start}
+html[data-theme=dark] .cm-soc-title{color:#ececee}
+html[data-theme=dark] .cm-soc-ico{background:#111113;border-color:#383840}
+html[data-theme=dark] .cm-soc-row select{background:#111113;border-color:#383840;color:#ececee}
+html[data-theme=dark] .cm-soc-del:hover{background:#303037}
+@media(max-width:600px){.cm-row{grid-template-columns:1fr}
+.cm-soc-row{grid-template-columns:38px minmax(0,1fr) 30px}
+.cm-soc-row input{grid-column:2;grid-row:1}
+.cm-soc-del{grid-column:3;grid-row:1}
+.cm-soc-row select{grid-column:2/4;grid-row:2}}
 @media(prefers-reduced-motion:reduce){.cm-toast{transition:none}}`;
 
     function ensureStyles() {
@@ -256,6 +282,19 @@ html[data-theme=dark] .client-avatar.has-logo{background:#fff;border-color:#3434
         });
     }
 
+    /* Icons only. Each one opens the link the admin saved for that client. */
+    function socialIcons(client) {
+        if (typeof Social === 'undefined' || !Array.isArray(client.socials)) return '';
+        const links = client.socials.filter(s => /^https?:\/\//i.test(s.url || ''));
+        if (!links.length) return '';
+        return `<div class="client-socials">${links.map(s => {
+            const color = Social.color(s.platform);
+            return `<a class="client-social" href="${esc(s.url)}" target="_blank" rel="noopener"
+                title="${esc(Social.label(s.platform))}" aria-label="${esc(Social.label(s.platform))}"
+                ${color ? `style="--soc:${color}"` : ''}>${Social.icon(s.platform)}</a>`;
+        }).join('')}</div>`;
+    }
+
     function clientCard(client, posts) {
         const s = clientStats(client, posts);
         const name = client.name || '';
@@ -263,7 +302,7 @@ html[data-theme=dark] .client-avatar.has-logo{background:#fff;border-color:#3434
         const q = '?client=' + encodeURIComponent(client.id);
         const site = /^https?:\/\//i.test(client.website || '') ? client.website : '';
         const contact = [client.phone ? esc(client.phone) : '',
-            site ? `<a href="${esc(site)}" target="_blank" rel="noopener">${esc(site.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''))}</a>` : '']
+        site ? `<a href="${esc(site)}" target="_blank" rel="noopener">${esc(site.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''))}</a>` : '']
             .filter(Boolean).join(' · ');
 
         return `
@@ -276,6 +315,7 @@ html[data-theme=dark] .client-avatar.has-logo{background:#fff;border-color:#3434
                 </div>
             </div>
             <p class="client-contact${contact ? '' : ' empty'}">${contact || 'No contact details'}</p>
+            ${socialIcons(client)}
 
             <div class="client-chips">
                 <span><b>${s.pending}</b> pending</span>
@@ -306,6 +346,8 @@ html[data-theme=dark] .client-avatar.has-logo{background:#fff;border-color:#3434
     function renderClients() {
         const grid = document.getElementById('clientGrid');
         if (!grid) return;
+
+        ensureStyles();
 
         const data = loadData();
         let clients = Array.isArray(data.clients) ? data.clients : [];
@@ -394,6 +436,28 @@ html[data-theme=dark] .client-avatar.has-logo{background:#fff;border-color:#3434
         });
     }
 
+    /* One row of the "social media & links" list */
+    function socialRow() {
+        return `
+            <div class="cm-soc-row">
+                <span class="cm-soc-ico" data-ico style="color:#555">${Social.icon('website')}</span>
+                <select class="cm-soc-sel" aria-label="Platform">
+                    <option value="">Auto-detect</option>
+                    ${Social.PLATFORMS.map(p => `<option value="${p.key}">${p.label}</option>`).join('')}
+                </select>
+                <input class="cm-soc-url" type="text" inputmode="url" autocomplete="off"
+                    placeholder="Paste the link, e.g. instagram.com/yourbrand">
+                <button type="button" class="cm-soc-del" data-soc-remove aria-label="Remove link">×</button>
+            </div>`;
+    }
+
+    function refreshSocialIcon(row) {
+        const key = row.querySelector('.cm-soc-sel').value || Social.guess(row.querySelector('.cm-soc-url').value);
+        const ico = row.querySelector('[data-ico]');
+        ico.innerHTML = Social.icon(key);
+        ico.style.color = Social.color(key) || '#555';
+    }
+
     function openClientForm() {
         if (me.role !== 'pm') return;
 
@@ -431,6 +495,12 @@ html[data-theme=dark] .client-avatar.has-logo{background:#fff;border-color:#3434
                         <input id="cf-web" inputmode="url" autocomplete="off" placeholder="e.g. www.example.com">
                     </label>
                 </div>
+                <div class="cm-soc-field">
+                    <span class="cm-soc-title">Social media &amp; links <em>Optional</em></span>
+                    <div class="cm-soc-list" id="cf-soc-list"></div>
+                    <button type="button" class="cm-btn cm-soc-add" data-soc-add><i data-lucide="plus"></i> Add social media platform</button>
+                    <p class="cm-hint">Just paste the link. The icon is picked automatically.</p>
+                </div>
                 <label>Temporary password
                     <span class="cm-pw">
                         <input id="cf-pw" autocomplete="off" value="${genPw()}">
@@ -447,8 +517,21 @@ html[data-theme=dark] .client-avatar.has-logo{background:#fff;border-color:#3434
             </form>`);
         $('#cf-name', sheet).focus();
 
+        const onSocialChange = e => {
+            const row = e.target.closest('.cm-soc-row');
+            if (row) refreshSocialIcon(row);
+        };
+        sheet.addEventListener('input', onSocialChange);
+        sheet.addEventListener('change', onSocialChange);
+
         sheet.addEventListener('click', e => {
-            if (e.target.closest('[data-gen]')) $('#cf-pw', sheet).value = genPw();
+            if (e.target.closest('[data-soc-add]')) {
+                const list = $('#cf-soc-list', sheet);
+                list.insertAdjacentHTML('beforeend', socialRow());
+                list.lastElementChild.querySelector('.cm-soc-url').focus();
+            }
+            else if (e.target.closest('[data-soc-remove]')) e.target.closest('.cm-soc-row').remove();
+            else if (e.target.closest('[data-gen]')) $('#cf-pw', sheet).value = genPw();
             else if (e.target.closest('[data-copy]')) copyLogin($('#cf-email', sheet).value.trim(), $('#cf-pw', sheet).value.trim());
             else if (e.target.closest('[data-logo-upload]')) $('#cf-logo', sheet).click();
             else if (e.target.closest('[data-logo-remove]')) {
@@ -499,6 +582,23 @@ html[data-theme=dark] .client-avatar.has-logo{background:#fff;border-color:#3434
                 return;
             }
 
+            const socials = [];
+            const seenLinks = new Set();
+            for (const row of sheet.querySelectorAll('#cf-soc-list .cm-soc-row')) {
+                const input = row.querySelector('.cm-soc-url');
+                const raw = input.value.trim();
+                if (!raw) continue;
+                const link = Social.normalize(raw);
+                if (!link) {
+                    err.textContent = 'One of the social media links isn’t a valid web address.';
+                    input.focus();
+                    return;
+                }
+                if (seenLinks.has(link)) continue;
+                seenLinks.add(link);
+                socials.push({ platform: row.querySelector('.cm-soc-sel').value || Social.guess(link), url: link });
+            }
+
             data.nextId = data.nextId || 1;
             data.clients = data.clients || [];
             data.posts = data.posts || [];
@@ -513,6 +613,7 @@ html[data-theme=dark] .client-avatar.has-logo{background:#fff;border-color:#3434
                 pmId: me.id,   // a project manager's new clients are always theirs
                 phone: result.phone,
                 website: result.website,
+                socials,
                 logo: selectedLogo
             });
 
