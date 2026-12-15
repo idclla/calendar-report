@@ -139,6 +139,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let settings = load(SETTINGS_KEY, { theme: {}, tagline: {}, customChannels: [], customHashtags: [] });
     if (!Array.isArray(settings.customChannels)) settings.customChannels = [];
     if (!Array.isArray(settings.customHashtags)) settings.customHashtags = [];
+    if (!Array.isArray(settings.hiddenChannels)) settings.hiddenChannels = [];
+    if (!Array.isArray(settings.hiddenHashtags)) settings.hiddenHashtags = [];
     settings.theme = settings.theme || {};
     settings.tagline = settings.tagline || {};
     settings.budget = settings.budget || {};
@@ -186,6 +188,39 @@ document.addEventListener('DOMContentLoaded', () => {
         const used = items.flatMap(i => Array.isArray(i.hashtags) ? i.hashtags : []);
         return [...new Set([...settings.customHashtags, ...used])];
     }
+    // What the pickers in the content form show: everything except removed items.
+    // Anything already selected on the post being edited is always kept visible.
+    function pickerChannels() {
+        const hidden = new Set(settings.hiddenChannels.map(c => c.toLowerCase()));
+        const list = allChannels().filter(c => !hidden.has(c.toLowerCase()));
+        draftChannels.forEach(c => { if (!list.includes(c)) list.push(c); });
+        return list;
+    }
+    function pickerHashtags() {
+        const hidden = new Set(settings.hiddenHashtags.map(h => h.toLowerCase()));
+        const list = allHashtags().filter(h => !hidden.has(h.toLowerCase()));
+        draftHashtags.forEach(h => { if (!list.includes(h)) list.push(h); });
+        return list;
+    }
+    function saveSettingsOnly() {
+        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { }
+    }
+    function removeChannel(name) {
+        const low = name.toLowerCase();
+        settings.customChannels = settings.customChannels.filter(c => c.toLowerCase() !== low);
+        if (!settings.hiddenChannels.some(c => c.toLowerCase() === low)) settings.hiddenChannels.push(name);
+        draftChannels.delete(name);
+        saveSettingsOnly();
+    }
+    function removeHashtag(tag) {
+        const low = tag.toLowerCase();
+        settings.customHashtags = settings.customHashtags.filter(h => h.toLowerCase() !== low);
+        if (!settings.hiddenHashtags.some(h => h.toLowerCase() === low)) settings.hiddenHashtags.push(tag);
+        if (draftHashtags.has(tag)) syncCaptionHashtag(tag, false);
+        draftHashtags.delete(tag);
+        saveSettingsOnly();
+    }
+
     function status(item) {
         const hasCaption = !!(item.caption && item.caption.trim());
         const hasArt = !!(item.artwork || item.videoUrl);
@@ -278,7 +313,10 @@ document.addEventListener('DOMContentLoaded', () => {
 .card-copy.copied{color:#1a8f3c}
 .card-copy::after{content:attr(data-tip);position:absolute;right:100%;top:50%;transform:translateY(-50%);margin-right:6px;padding:3px 7px;border-radius:4px;background:#222;color:#fff;font:500 11px/1.2 sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s;z-index:5}
 .card-copy:hover::after,.card-copy:focus-visible::after,.card-copy.copied::after{opacity:1}
-.card-copy.copied::after{background:#1a8f3c}`;
+.card-copy.copied::after{background:#1a8f3c}
+.channel-chip .chip-x{display:inline-block;margin-left:8px;font-size:15px;line-height:1;opacity:.5;cursor:pointer;border-radius:50%}
+.channel-chip .chip-x:hover,.channel-chip .chip-x:focus-visible{opacity:1;color:#d4202c;outline:none}
+html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .channel-chip .chip-x:focus-visible{color:#FF7180}`;
         document.head.appendChild(s);
     })();
 
@@ -1067,14 +1105,15 @@ document.addEventListener('DOMContentLoaded', () => {
         placeholder,
         inputAriaLabel,
         onAdd,
-        onToggle
+        onToggle,
+        onRemove
     }) {
         if (!container || !countEl) return;
         container.innerHTML = '';
 
         const redraw = () => renderChipPicker({
             container, countEl, options, selectedSet, isAdding, setAdding,
-            addChipLabel, placeholder, inputAriaLabel, onAdd, onToggle
+            addChipLabel, placeholder, inputAriaLabel, onAdd, onToggle, onRemove
         });
         const updateCount = () => {
             countEl.textContent = `${selectedSet.size} selected`;
@@ -1082,12 +1121,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
         options().forEach(name => {
             const chip = el('button',
-                'channel-chip' + (selectedSet.has(name) ? ' on' : ''),
-                name
+                'channel-chip' + (selectedSet.has(name) ? ' on' : '')
             );
 
             chip.type = 'button';
             chip.setAttribute('aria-pressed', String(selectedSet.has(name)));
+            chip.appendChild(el('span', 'chip-label', name));
+
+            if (typeof onRemove === 'function') {
+                const x = el('span', 'chip-x', '×');
+                x.setAttribute('role', 'button');
+                x.tabIndex = 0;
+                x.title = `Remove ${name}`;
+                x.setAttribute('aria-label', `Remove ${name}`);
+
+                const doRemove = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onRemove(name);
+                    redraw();
+                };
+
+                x.addEventListener('click', doRemove);
+                x.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') doRemove(e);
+                });
+
+                chip.appendChild(x);
+            }
 
             chip.addEventListener('click', () => {
                 const nowSelected = !selectedSet.has(name);
@@ -1169,14 +1230,15 @@ document.addEventListener('DOMContentLoaded', () => {
         renderChipPicker({
             container: channelList,
             countEl: channelCount,
-            options: allChannels,
+            options: pickerChannels,
             selectedSet: draftChannels,
             isAdding: () => addingChannel,
             setAdding: (v) => { addingChannel = v; },
             addChipLabel: '+ Add a new channel',
             placeholder: 'Channel name',
             inputAriaLabel: 'New channel name',
-            onAdd: addCustomChannel
+            onAdd: addCustomChannel,
+            onRemove: removeChannel
         });
     }
 
@@ -1184,7 +1246,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderChipPicker({
             container: hashtagList,
             countEl: hashtagCount,
-            options: allHashtags,
+            options: pickerHashtags,
             selectedSet: draftHashtags,
             isAdding: () => addingHashtag,
             setAdding: (v) => { addingHashtag = v; },
@@ -1192,7 +1254,8 @@ document.addEventListener('DOMContentLoaded', () => {
             placeholder: '#hashtag',
             inputAriaLabel: 'New hashtag',
             onAdd: addCustomHashtags,
-            onToggle: (tag, selected) => syncCaptionHashtag(tag, selected)
+            onToggle: (tag, selected) => syncCaptionHashtag(tag, selected),
+            onRemove: removeHashtag
         });
     }
 
@@ -1291,6 +1354,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const existing = allChannels().find(c => c.toLowerCase() === name.toLowerCase());
         const finalName = existing || name;
 
+        // Typing a channel that was removed earlier brings it back.
+        settings.hiddenChannels = settings.hiddenChannels.filter(c => c.toLowerCase() !== finalName.toLowerCase());
+        saveSettingsOnly();
+
         if (!existing) {
             settings.customChannels.push(name);
 
@@ -1363,6 +1430,10 @@ document.addEventListener('DOMContentLoaded', () => {
         tags.forEach(tag => {
             const existing = allHashtags().find(h => h.toLowerCase() === tag.toLowerCase());
             const finalTag = existing || tag;
+
+            // Typing a hashtag that was removed earlier brings it back.
+            settings.hiddenHashtags = settings.hiddenHashtags.filter(h => h.toLowerCase() !== finalTag.toLowerCase());
+            addedNew = true;
 
             if (!existing) {
                 settings.customHashtags.push(tag);
