@@ -247,12 +247,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ===== OVERVIEW =====
     const BRANDS = {
-        facebook:  { bg: '#1877f2', glyph: 'f' },
+        facebook: { bg: '#1877f2', glyph: 'f' },
         instagram: { bg: 'linear-gradient(45deg,#f9a825,#e91e63,#7b1fa2)', glyph: '◎' },
-        linkedin:  { bg: '#0a66c2', glyph: 'in' },
-        tiktok:    { bg: '#000', glyph: '♪' },
-        twitter:   { bg: '#111', glyph: 'X' },
-        youtube:   { bg: '#ff0000', glyph: '▶' }
+        linkedin: { bg: '#0a66c2', glyph: 'in' },
+        tiktok: { bg: '#000', glyph: '♪' },
+        twitter: { bg: '#111', glyph: 'X' },
+        youtube: { bg: '#ff0000', glyph: '▶' }
     };
     function brandOf(name) {
         const k = String(name).toLowerCase();
@@ -280,10 +280,10 @@ document.addEventListener('DOMContentLoaded', () => {
     </svg>`;
 
     const PILLS = {
-        empty:    ['idle', 'Nothing planned yet'],
-        working:  ['info', 'Being prepared'],
+        empty: ['idle', 'Nothing planned yet'],
+        working: ['info', 'Being prepared'],
         awaiting: ['warn', 'Ready for review'],
-        approved: ['ok',   'Approved']
+        approved: ['ok', 'Approved']
     };
 
     function renderOverview() {
@@ -333,8 +333,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const msgs = (i.comments || []).filter(c => !c.kind || c.kind === 'comment' || c.kind === 'revision');
             return { item: i, last: msgs[msgs.length - 1] };
         }).filter(c => c.last)
-          .sort((a, b) => b.last.at.localeCompare(a.last.at))
-          .slice(0, 3);
+            .sort((a, b) => b.last.at.localeCompare(a.last.at))
+            .slice(0, 3);
         const fresh = convos.filter(c => c.last.byKey !== myKey).length;
 
         $('clDash').innerHTML = `
@@ -365,7 +365,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ${channels.length ? `
             <div class="cl-seg" aria-hidden="true">${channels.map(([name, n]) => `<i style="flex:${n};background:${brandOf(name).bg}"></i>`).join('')}</div>
             <div class="cl-seg-key">${channels.map(([name, n]) => `<span><i style="background:${brandOf(name).bg}"></i>${esc(name)} <b>${n}</b></span>`).join('')}</div>`
-            : '<span class="cl-tile-sub">None planned yet</span>'}
+                : '<span class="cl-tile-sub">None planned yet</span>'}
         </div>
 
         <div class="cl-card cl-tile">
@@ -490,99 +490,165 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     const MAX_PILLS = 3;              // posts shown before "Show more"
-const expandedDays = new Set();   // days the client has opened
+    const expandedDays = new Set();   // days the client has opened
 
-const ICONS = { facebook: ['fa-facebook', '#1877f2'], instagram: ['fa-instagram', '#e4405f'], linkedin: ['fa-linkedin-in', '#0a66c2'],
-    youtube: ['fa-youtube', '#ff0000'], tiktok: ['fa-tiktok', ''], threads: ['fa-threads', ''], twitter: ['fa-x-twitter', ''] };
+    const ICONS = {
+        facebook: ['fa-facebook', '#1877f2'], instagram: ['fa-instagram', '#e4405f'], linkedin: ['fa-linkedin-in', '#0a66c2'],
+        youtube: ['fa-youtube', '#ff0000'], tiktok: ['fa-tiktok', ''], threads: ['fa-threads', ''], twitter: ['fa-x-twitter', '']
+    };
 
-function postCard(it) {
-    const title = esc(it.title || 'Untitled content');
-    const caption = !!(it.caption && it.caption.trim());
-    const art = !!(it.artwork || it.videoUrl);
-    const icons = (it.channels || []).map(c => {
-        const key = Object.keys(ICONS).find(k => c.toLowerCase().includes(k));
-        return key
-            ? `<i class="fa-brands ${ICONS[key][0]}" style="color:${ICONS[key][1]}" title="${esc(c)}"></i>`
-            : `<b title="${esc(c)}">${esc(c.charAt(0).toUpperCase())}</b>`;
-    }).join('');
-    return `<div class="cl-post st-${reviewState(it)}" data-post="${esc(it.id)}" role="button" tabindex="0" title="${title}">
-        <div class="cl-post-top"><span class="cl-post-title">${title}</span>
-            <b class="cl-tag${caption ? '' : ' need'}">${caption ? 'C✓' : 'C'}</b><b class="cl-tag${art ? '' : ' need'}">${art ? 'A✓' : 'A'}</b></div>
-        <div class="cl-post-meta"><span>${esc(fmtTime(it.time))}</span><span class="cl-post-icons">${icons}</span>
-            ${caption ? `<button type="button" class="cl-post-copy" data-copy-id="${esc(it.id)}" aria-label="Copy caption" title="Copy caption"><i class="fa-regular fa-copy"></i></button>` : ''}</div>
-    </div>`;
-}
-
-// Copy without opening the post
-$('clDays').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-copy-id]');
-    if (!btn) return;
-    e.stopPropagation();
-    const item = loadItems().find(i => i.id === btn.dataset.copyId);
-    if (item) navigator.clipboard.writeText(item.caption).then(() => toast('Caption copied.'), () => toast('Couldn’t copy the caption.'));
-});
-
-// Enter or Space opens a focused card
-$('clDays').addEventListener('keydown', (e) => {
-    if (!e.target.matches('.cl-post') || (e.key !== 'Enter' && e.key !== ' ')) return;
-    e.preventDefault();
-    openPost(e.target.dataset.post);
-});   // days the client has opened
-
-function renderCalendar() {
-    renderApproval();
-    const items = loadItems();
-    const settings = loadSettings();
-    const mk = `${viewYear}-${pad(viewMonth + 1)}`;
-    const todayStr = toDateStr(new Date());
-
-    $('clMonth').textContent = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-
-    const theme = ((settings.theme || {})[mk] || '').trim();
-    const tagline = ((settings.tagline || {})[mk] || '').trim();
-    $('clThemeLine').textContent = [theme && `Theme: ${theme}`, tagline && `“${tagline}”`].filter(Boolean).join('  ·  ');
-
-    const first = new Date(viewYear, viewMonth, 1).getDay();
-    const days = new Date(viewYear, viewMonth + 1, 0).getDate();
-    const total = Math.ceil((first + days) / 7) * 7;
-
-    let html = '';
-    for (let i = 0; i < total; i++) {
-        const d = new Date(viewYear, viewMonth, i - first + 1);
-        const ds = toDateStr(d);
-        const cls = ['cl-cell', d.getMonth() !== viewMonth ? 'muted' : '', ds === todayStr ? 'today' : ''].filter(Boolean).join(' ');
-
-        const dayPosts = items.filter(it => it.date === ds)
-            .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-        const expanded = expandedDays.has(ds);
-        const extra = dayPosts.length - MAX_PILLS;
-
-        const pills = (expanded ? dayPosts : dayPosts.slice(0, MAX_PILLS))
-            .map(postCard)
-            .join('');
-        const toggle = extra > 0
-            ? `<button type="button" class="cl-more" data-day="${ds}" aria-expanded="${expanded}">${expanded ? 'Show less' : `Show ${extra} more`}</button>`
-            : '';
-
-        html += `<div class="${cls}"><span class="cl-num">${d.getDate()}</span><div class="cl-ev">${pills}${toggle}</div></div>`;
+    function postCard(it) {
+        const title = esc(it.title || 'Untitled content');
+        const caption = !!(it.caption && it.caption.trim());
+        const art = !!(it.artwork || it.videoUrl);
+        const icons = (it.channels || []).map(c => {
+            const key = Object.keys(ICONS).find(k => c.toLowerCase().includes(k));
+            return key
+                ? `<i class="fa-brands ${ICONS[key][0]}" style="color:${ICONS[key][1]}" title="${esc(c)}"></i>`
+                : `<b title="${esc(c)}">${esc(c.charAt(0).toUpperCase())}</b>`;
+        }).join('');
+        return `<div class="cl-post st-${reviewState(it)}" data-post="${esc(it.id)}" role="button" tabindex="0" title="${title}">
+            <div class="cl-post-top"><span class="cl-post-title">${title}</span>
+                <b class="cl-tag${caption ? '' : ' need'}">${caption ? 'C✓' : 'C'}</b><b class="cl-tag${art ? '' : ' need'}">${art ? 'A✓' : 'A'}</b></div>
+            <div class="cl-post-meta"><span>${esc(fmtTime(it.time))}</span><span class="cl-post-icons">${icons}</span>
+                ${caption ? `<button type="button" class="cl-post-copy" data-copy-id="${esc(it.id)}" aria-label="Copy caption" title="Copy caption"><i class="fa-regular fa-copy"></i></button>` : ''}</div>
+        </div>`;
     }
-    $('clDays').innerHTML = html;
-}
 
-// Show more / Show less
-$('clDays').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-day]');
-    if (!btn) return;
-    const day = btn.dataset.day;
-    if (expandedDays.has(day)) expandedDays.delete(day);
-    else expandedDays.add(day);
-    renderCalendar();
-    $('clDays').querySelector(`[data-day="${day}"]`).focus();   // keep keyboard position
-});
+    // Copy without opening the post
+    $('clDays').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-copy-id]');
+        if (!btn) return;
+        e.stopPropagation();
+        const item = loadItems().find(i => i.id === btn.dataset.copyId);
+        if (item) navigator.clipboard.writeText(item.caption).then(() => toast('Caption copied.'), () => toast('Couldn’t copy the caption.'));
+    });
+
+    // Enter or Space opens a focused card
+    $('clDays').addEventListener('keydown', (e) => {
+        if (!e.target.matches('.cl-post') || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        openPost(e.target.dataset.post);
+    });
+
+    function renderCalendar() {
+        renderApproval();
+        const items = loadItems();
+        const settings = loadSettings();
+        const mk = `${viewYear}-${pad(viewMonth + 1)}`;
+        const todayStr = toDateStr(new Date());
+
+        $('clMonth').textContent = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+        const theme = ((settings.theme || {})[mk] || '').trim();
+        const tagline = ((settings.tagline || {})[mk] || '').trim();
+        $('clThemeLine').textContent = [theme && `Theme: ${theme}`, tagline && `“${tagline}”`].filter(Boolean).join('  ·  ');
+
+        const first = new Date(viewYear, viewMonth, 1).getDay();
+        const days = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const total = Math.ceil((first + days) / 7) * 7;
+
+        let html = '';
+        for (let i = 0; i < total; i++) {
+            const d = new Date(viewYear, viewMonth, i - first + 1);
+            const ds = toDateStr(d);
+            const cls = ['cl-cell', d.getMonth() !== viewMonth ? 'muted' : '', ds === todayStr ? 'today' : ''].filter(Boolean).join(' ');
+
+            const dayPosts = items.filter(it => it.date === ds)
+                .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+            const expanded = expandedDays.has(ds);
+            const extra = dayPosts.length - MAX_PILLS;
+
+            const pills = (expanded ? dayPosts : dayPosts.slice(0, MAX_PILLS))
+                .map(postCard)
+                .join('');
+            const toggle = extra > 0
+                ? `<button type="button" class="cl-more" data-day="${ds}" aria-expanded="${expanded}">${expanded ? 'Show less' : `Show ${extra} more`}</button>`
+                : '';
+
+            html += `<div class="${cls}"><span class="cl-num">${d.getDate()}</span><div class="cl-ev">${pills}${toggle}</div></div>`;
+        }
+        $('clDays').innerHTML = html;
+
+        renderGlance();
+        renderUpNext();
+    }
+
+    // Show more / Show less
+    $('clDays').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-day]');
+        if (!btn) return;
+        const day = btn.dataset.day;
+        if (expandedDays.has(day)) expandedDays.delete(day);
+        else expandedDays.add(day);
+        renderCalendar();
+        $('clDays').querySelector(`[data-day="${day}"]`).focus();   // keep keyboard position
+    });
 
     $('clPrev').addEventListener('click', () => { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } renderCalendar(); });
     $('clNext').addEventListener('click', () => { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } renderCalendar(); });
     $('clToday-btn').addEventListener('click', () => { viewYear = now.getFullYear(); viewMonth = now.getMonth(); renderCalendar(); });
+
+    // ----- Top right of the calendar header: the month in numbers -----
+    function renderGlance() {
+        const head = document.querySelector('.cl-cal-head');
+        if (!head) return;
+        let box = $('clGlance');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'clGlance';
+            box.className = 'cl-glance';
+            head.appendChild(box);
+        }
+        const mk = `${viewYear}-${pad(viewMonth + 1)}`;
+        const month = loadItems().filter(i => (i.date || '').startsWith(mk));
+        const channels = new Set();
+        month.forEach(i => (i.channels || []).forEach(c => channels.add(c)));
+        const ready = month.filter(isReady).length;
+        const pill = PILLS[monthStatus(mk)];
+
+        box.innerHTML = `
+            <div class="cl-g-stat"><b>${month.length}</b><span>${month.length === 1 ? 'post' : 'posts'}</span></div>
+            <div class="cl-g-stat"><b>${channels.size}</b><span>${channels.size === 1 ? 'platform' : 'platforms'}</span></div>
+            <div class="cl-g-stat"><b>${ready}<small>/${month.length}</small></b><span>ready</span></div>
+            <span class="cl-d-pill ${pill[0]}">${pill[1]}</span>`;
+    }
+
+    // ----- Under the calendar: the next three posts, one click to open -----
+    function renderUpNext() {
+        const cal = document.querySelector('.cl-cal');
+        if (!cal) return;
+        let box = $('clUpNext');
+        if (!box) {
+            box = document.createElement('section');
+            box.id = 'clUpNext';
+            box.className = 'cl-upnext';
+            box.setAttribute('aria-label', 'Up next');
+            cal.insertAdjacentElement('afterend', box);
+        }
+        const todayStr = toDateStr(new Date());
+        const next = loadItems()
+            .filter(i => i.date >= todayStr)
+            .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))
+            .slice(0, 3);
+
+        const away = (ds) => {
+            const n = Math.round((dateOf(ds) - dateOf(todayStr)) / 86400000);
+            return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`;
+        };
+
+        box.innerHTML = `<div class="cl-un-label"><b>Up next</b><span>${next.length ? 'Your next posts' : 'Nothing ahead'}</span></div>` +
+            (next.length ? next.map(i => `
+            <button type="button" class="cl-un-card st-${reviewState(i)}" data-post="${esc(i.id)}">
+                ${i.artwork ? `<img class="cl-un-img" src="${esc(i.artwork)}" alt="">` : '<span class="cl-un-img empty"></span>'}
+                <span class="cl-un-main">
+                    <span class="cl-un-when">${esc(away(i.date))} · ${esc(prettyDate(i.date))}${i.time ? ' · ' + esc(fmtTime(i.time)) : ''}</span>
+                    <span class="cl-un-title">${esc(i.title || 'Untitled content')}</span>
+                    <span class="cl-un-sub">${esc((i.channels || []).join(' · ') || 'No channels')}</span>
+                </span>
+            </button>`).join('')
+                : '<p class="cl-d-empty">No posts are planned from today onwards.</p>');
+    }
 
     // ===== POST WINDOW (details + revision request) =====
     const modal = $('postModal');
@@ -671,8 +737,8 @@ $('clDays').addEventListener('click', (e) => {
         <div class="cl-sheet post" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
             <div class="cl-stage">
                 <div class="cl-art">${item.artwork
-                    ? `<img src="${esc(item.artwork)}" alt="Artwork for ${esc(title)}">`
-                    : '<div class="cl-art-empty">No artwork yet</div>'}</div>
+                ? `<img src="${esc(item.artwork)}" alt="Artwork for ${esc(title)}">`
+                : '<div class="cl-art-empty">No artwork yet</div>'}</div>
             </div>
             <div class="cl-side">
                 <div class="cl-sheet-head">
@@ -772,7 +838,7 @@ $('clDays').addEventListener('click', (e) => {
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openId) closePost(); });
 
-    // Any post button (a row on the overview, or a pill on the calendar) opens its window
+    // Any post button (a row on the overview, a pill on the calendar, an "Up next" card) opens its window
     document.addEventListener('click', (e) => {
         const trigger = e.target.closest('[data-post]');
         if (trigger && !modal.contains(trigger)) openPost(trigger.dataset.post);
