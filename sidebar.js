@@ -39,7 +39,7 @@
         <rect x="14" y="14" width="7" height="7" rx="1.5"/>
     `;
 
-        const zones = [
+    const zones = [
         { city: "Philippines", code: "PH", tz: "Asia/Manila", home: true },
         { city: "Australia", code: "AUS", tz: "Australia/Sydney" }
     ];

@@ -138,11 +138,6 @@
                                 <span>Overview</span>
                             </button>
 
-                            <button type="button" class="panel-trigger" id="openFeedbackBtn">
-                                <i data-lucide="message-square-text"></i>
-                                <span>Feedback &amp; approval</span>
-                            </button>
-
                             <button type="button" class="panel-trigger" id="printReportBtn">
                                 <i data-lucide="printer"></i>
                                 <span>Print month report</span>
@@ -257,70 +252,6 @@
                         <button type="button" class="link-btn add-goal hidden" id="addGoalBtn">
                             <i data-lucide="plus"></i> Add goal
                         </button>
-
-                    </div>
-                </div>
-            </section>
-
-            <!-- FEEDBACK & APPROVAL -->
-            <section class="accordion panel-overlay" data-acc="feedback" role="dialog" aria-modal="true"
-                aria-label="Feedback and approval">
-                <button type="button" class="acc-head" aria-expanded="false">
-                    <strong>Feedback &amp; approval</strong>
-                    <span class="acc-sub">
-                        Review this month’s plan
-                        <i data-lucide="x"></i>
-                    </span>
-                </button>
-
-                <div class="acc-body">
-                    <div class="acc-inner">
-
-                        <p class="fb-intro">
-                            Add a calendar note here, or leave feedback on a post.
-                        </p>
-
-                        <div class="field">
-                            <label for="feedbackText">Your feedback</label>
-                            <textarea id="feedbackText" rows="3"
-                                placeholder="Add a note about this month’s content..."></textarea>
-                        </div>
-
-                        <div class="fb-actions">
-                            <span class="help">Notes are saved on this device.</span>
-
-                            <button type="button" class="link-btn strong" id="addFeedbackBtn">
-                                Add feedback
-                                <i data-lucide="arrow-right"></i>
-                            </button>
-                        </div>
-
-                        <div class="note-list" id="noteList"></div>
-
-                        <div class="approve-block">
-                            <h3>Client approval</h3>
-
-                            <p class="fb-intro" id="approveIntro">
-                                Record your approval for this month’s calendar.
-                            </p>
-
-                            <button type="button" class="btn-primary block" id="approveBtn">
-                                <i data-lucide="check"></i> Approve calendar
-                            </button>
-
-                            <div class="approved-box hidden" id="approvedBox">
-                                <i data-lucide="badge-check"></i>
-
-                                <div>
-                                    <strong>Calendar approved</strong>
-                                    <span id="approvedText"></span>
-                                </div>
-
-                                <button type="button" class="link-btn" id="revokeBtn">
-                                    Revoke
-                                </button>
-                            </div>
-                        </div>
 
                     </div>
                 </div>

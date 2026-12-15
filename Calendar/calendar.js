@@ -886,7 +886,6 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
 
         fillFilters();
         renderOverview();
-        renderFeedback();
 
         // The review bar comes from another file. If it fails, the calendar still shows.
         try {
@@ -1696,85 +1695,43 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
         }
     });
 
-    // ===== MONTHLY OVERVIEW / FEEDBACK PANELS =====
+    // ===== MONTHLY OVERVIEW PANEL =====
     const overviewPanel = document.querySelector('[data-acc="overview"]');
-    const feedbackPanel = document.querySelector('[data-acc="feedback"]');
-
     const overviewTrigger = $('openOverviewBtn');
-    const feedbackTrigger = $('openFeedbackBtn');
 
     function setAccordion(acc, open) {
         acc.classList.toggle('open', open);
-
         acc.querySelector('.acc-head').setAttribute('aria-expanded', String(open));
-
-        const trigger = acc.dataset.acc === 'overview'
-            ? overviewTrigger
-            : feedbackTrigger;
-
-        trigger.setAttribute('aria-expanded', String(open));
-
-        if (open) {
-            const other = acc === overviewPanel ? feedbackPanel : overviewPanel;
-
-            other.classList.remove('open');
-            other.querySelector('.acc-head').setAttribute('aria-expanded', 'false');
-
-            const otherTrigger = other === overviewPanel
-                ? overviewTrigger
-                : feedbackTrigger;
-
-            otherTrigger.setAttribute('aria-expanded', 'false');
-        }
+        overviewTrigger.setAttribute('aria-expanded', String(open));
     }
 
-    // Panels start closed.
+    // Panel starts closed.
     setAccordion(overviewPanel, false);
-    setAccordion(feedbackPanel, false);
 
     overviewTrigger.addEventListener('click', () => {
         setAccordion(overviewPanel, !overviewPanel.classList.contains('open'));
     });
 
-    feedbackTrigger.addEventListener('click', () => {
-        setAccordion(feedbackPanel, !feedbackPanel.classList.contains('open'));
-    });
-
-    document.querySelectorAll('.accordion .acc-head').forEach(head => {
-        head.addEventListener('click', () => {
-            const panel = head.closest('.accordion');
-            setAccordion(panel, false);
-        });
+    overviewPanel.querySelector('.acc-head').addEventListener('click', () => {
+        setAccordion(overviewPanel, false);
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            setAccordion(overviewPanel, false);
-            setAccordion(feedbackPanel, false);
-        }
+        if (e.key === 'Escape') setAccordion(overviewPanel, false);
     });
 
-    [overviewPanel, feedbackPanel].forEach(panel => {
-        panel.addEventListener('click', (e) => {
-            if (e.target === panel) {
-                setAccordion(panel, false);
-            }
-        });
+    overviewPanel.addEventListener('click', (e) => {
+        if (e.target === overviewPanel) setAccordion(overviewPanel, false);
     });
 
-    // Close a utility panel when clicking outside it.
+    // Close the panel when clicking outside it.
     document.addEventListener('pointerdown', (e) => {
-        const openPanel = document.querySelector('.panel-overlay.open');
-
         if (
-            openPanel &&
-            !openPanel.contains(e.target) &&
-            e.target !== overviewTrigger &&
-            !overviewTrigger.contains(e.target) &&
-            e.target !== feedbackTrigger &&
-            !feedbackTrigger.contains(e.target)
+            overviewPanel.classList.contains('open') &&
+            !overviewPanel.contains(e.target) &&
+            !overviewTrigger.contains(e.target)
         ) {
-            setAccordion(openPanel, false);
+            setAccordion(overviewPanel, false);
         }
     });
 
@@ -1987,134 +1944,6 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
         if (inputs.length) {
             inputs[inputs.length - 1].focus();
         }
-    });
-
-    // ===== FEEDBACK & APPROVAL =====
-    // Notes are for the team. The client approves the month
-    // from their own page after the calendar has been submitted.
-
-    function renderFeedback() {
-        const notes = settings.notes[monthKey()] || [];
-        const list = $('noteList');
-
-        list.innerHTML = '';
-
-        notes.slice().reverse().forEach(note => {
-            const row = el('div', 'note-item');
-            const body = el('div');
-
-            body.appendChild(el('div', 'note-text', note.text));
-
-            const when = new Date(note.at).toLocaleString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-                hour: 'numeric',
-                minute: '2-digit'
-            });
-
-            body.appendChild(
-                el(
-                    'span',
-                    'note-date',
-                    (note.by ? `${note.by} · ` : '') + when
-                )
-            );
-
-            row.appendChild(body);
-
-            // People can delete their own notes.
-            // Older notes without an author can be removed by the team.
-            if (note.byKey === myKey || !note.byKey) {
-                const del = el('button', 'goal-remove');
-
-                del.type = 'button';
-                del.setAttribute('aria-label', 'Delete note');
-                del.innerHTML = '<i data-lucide="trash-2"></i>';
-
-                del.addEventListener('click', () => {
-                    settings.notes[monthKey()] = notes.filter(
-                        n => n.id !== note.id
-                    );
-
-                    persist();
-                    renderFeedback();
-                    refreshIcons();
-                });
-
-                row.appendChild(del);
-            }
-
-            list.appendChild(row);
-        });
-
-        const approval = settings.approval[monthKey()];
-
-        $('approveIntro').textContent =
-            'The client approves the whole month from their own page, after you send it for review.';
-
-        $('approveIntro').classList.toggle('hidden', !!approval);
-        $('approveBtn').classList.toggle('hidden', !canApprove || !!approval);
-        $('approvedBox').classList.toggle('hidden', !approval);
-        $('revokeBtn').classList.toggle('hidden', !canApprove);
-
-        if (approval) {
-            $('approvedText').textContent =
-                `${approval.name}${approval.email ? ` (${approval.email})` : ''} on ` +
-                new Date(approval.at).toLocaleDateString('en-US', {
-                    month: 'long',
-                    day: 'numeric',
-                    year: 'numeric'
-                });
-        }
-    }
-
-    // ===== ADD FEEDBACK =====
-    $('addFeedbackBtn').addEventListener('click', () => {
-        const box = $('feedbackText');
-        const text = box.value.trim();
-
-        if (!text) {
-            box.focus();
-            return;
-        }
-
-        const key = monthKey();
-
-        settings.notes[key] = settings.notes[key] || [];
-
-        settings.notes[key].push({
-            id: String(Date.now()),
-            text,
-            at: new Date().toISOString(),
-            by: me.name,
-            byKey: myKey
-        });
-
-        if (!persist()) return;
-
-        // PM notes go to the client and executives.
-        // Executive notes go to the client and PM.
-        const roles = me.role === 'pm'
-            ? ['client', 'exec']
-            : ['client', 'pm'];
-
-        const snippet = text.length > 90
-            ? text.slice(0, 90) + '…'
-            : text;
-
-        tell(
-            roles,
-            'New feedback',
-            `${me.name} on ${monthLabel()}: “${snippet}”`,
-            null,
-            key
-        );
-
-        box.value = '';
-
-        renderFeedback();
-        refreshIcons();
     });
 
     // ===== MONTH REPORT: PREVIEW, NAVIGATE, PRINT =====
