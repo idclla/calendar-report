@@ -266,13 +266,28 @@ html[data-theme="dark"] .cl-d-pill.ok   { background: rgba(34,197,94,.16);  colo
 /* ===================================================================
    CALENDAR
 =================================================================== */
-.cl-cal-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.cl-cal-head {
+    position: sticky; top: 0; z-index: 25;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+    margin: 0 -24px; padding: 12px 24px;
+    background: var(--c-bg); border-bottom: 1px solid var(--c-line);
+}
+.cl-cal-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.cl-client-logo {
+    flex: 0 0 52px; width: 52px; height: 52px;
+    display: grid; place-items: center; overflow: hidden;
+    border: 1px solid var(--c-line); border-radius: 14px;
+    background: var(--c-tint); color: var(--c-accent);
+    font-size: 16px; font-weight: 700; letter-spacing: .02em; user-select: none;
+}
+.cl-client-logo.has-logo { padding: 4px; background: #fff; }
+.cl-client-logo img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 10px; }
 
-/* approval bar: stays at the top while you scroll */
+/* approval bar: stays cleanly above the calendar without covering posts while scrolling */
 .cl-approval {
-    position: sticky; top: 12px; z-index: 20;
+    position: static;
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    margin-top: 20px; padding: 14px 20px;
+    margin-top: 14px; padding: 12px 18px;
     border: 1px solid var(--c-line);
     border-radius: 16px;
     background: var(--c-surface);
@@ -485,8 +500,21 @@ html[data-theme="dark"] .cl-toast { background: #2c3038; border: 1px solid #454a
 }
 
 /* Calendar styled like the project manager's */
-.cl-cal { margin-top: 20px; padding: 0; overflow: hidden; border-radius: 14px; }
-.cl-cal .cl-toolbar { margin: 0; padding: 12px 18px; }
+.cl-cal { margin-top: 14px; padding: 0; overflow: visible; border-radius: 14px; }
+.cl-cal .cl-toolbar {
+    position: sticky; top: var(--cl-head-h, 76px); z-index: 22;
+    margin: 0; padding: 9px 18px;
+    background: var(--c-surface); border-radius: 14px 14px 0 0;
+}
+.cl-weekdays { position: sticky; top: calc(var(--cl-head-h, 76px) + var(--cl-toolbar-h, 52px)); z-index: 20; }
+@media (min-width: 861px) and (max-height: 860px) {
+    .cl-cal-head { padding: 10px 24px; }
+    .cl-client-logo { flex-basis: 44px; width: 44px; height: 44px; border-radius: 11px; font-size: 14px; }
+    .cl-cal-head h1 { font-size: 24px; }
+    .cl-cal .cl-toolbar { padding: 7px 18px; }
+    .cl-weekdays div { padding: 4px 10px; }
+    .cl-cell, .cl-cell.muted, .cl-cell.today { min-height: 84px; padding: 4px 5px; }
+}
 .cl-cal .cl-cal-nav { margin-left: 0; }
 .cl-cal .cl-icon, .cl-cal .cl-cal-nav .cl-btn { height: 34px; border-radius: 8px; }
 .cl-cal .cl-icon { width: 34px; }
@@ -507,7 +535,7 @@ html[data-theme="dark"] .cl-toast { background: #2c3038; border: 1px solid #454a
 .cl-post-copy { padding: 0 2px; border: 0; background: none; color: var(--c-muted); cursor: pointer; }
 .cl-post-copy:hover { color: var(--c-accent); }
 
-.cl-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 18px; color: var(--c-muted); font-size: 11px; }
+.cl-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 18px; color: var(--c-muted); font-size: 11px; border-radius: 0 0 14px 14px; }
 .cl-foot .cl-legend { font-size: 11px; }
 
 @media (max-width: 860px) {

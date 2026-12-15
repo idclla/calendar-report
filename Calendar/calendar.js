@@ -17,7 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // PMs and executives choose a client's calendar with ?client=ID.
     const params = new URLSearchParams(window.location.search);
     const clientId = Number(params.get('client'));
-    const client = Auth.load().clients.find(c => c.id === clientId);
+    let client = Auth.load().clients.find(c => c.id === clientId);
     // PMs can only open their own clients' calendars.
     if (!client || (me.role === 'pm' && client.pmId !== me.id)) {
         window.location.replace(DASHBOARD_URL);
@@ -61,6 +61,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const fArtwork = $('fArtwork');
     const channelList = $('channelList');
     const channelCount = $('channelCount');
+    const hashtagList = $('hashtagList');
+    const hashtagCount = $('hashtagCount');
 
     const artImg = $('artImg');
     const artEmpty = $('artEmpty');
@@ -81,19 +83,21 @@ document.addEventListener('DOMContentLoaded', () => {
     let editingId = null;
     let draftArtwork = null;
     let draftChannels = new Set();
+    let draftHashtags = new Set();
     let draggedId = null;
     const expandedDays = new Set();
 
     let items = load(STORAGE_KEY, []);
-    let settings = load(SETTINGS_KEY, { theme: {}, tagline: {}, customChannels: [] });
+    let settings = load(SETTINGS_KEY, { theme: {}, tagline: {}, customChannels: [], customHashtags: [] });
     if (!Array.isArray(settings.customChannels)) settings.customChannels = [];
+    if (!Array.isArray(settings.customHashtags)) settings.customHashtags = [];
     settings.theme = settings.theme || {};
     settings.tagline = settings.tagline || {};
     settings.budget = settings.budget || {};
     settings.notes = settings.notes || {};
     settings.approval = settings.approval || {};
     settings.open = settings.open || {};
-    settings.currency = settings.currency || 'AUD';
+    if (!settings.currency || settings.currency === 'AUD') settings.currency = 'A$';
 
     function goals() {
         return Array.isArray(settings.goals) && settings.goals.length ? settings.goals : DEFAULT_GOALS;
@@ -129,6 +133,10 @@ document.addEventListener('DOMContentLoaded', () => {
     function allChannels() {
         const used = items.flatMap(i => i.channels || []);
         return [...new Set([...DEFAULT_CHANNELS, ...settings.customChannels, ...used])];
+    }
+    function allHashtags() {
+        const used = items.flatMap(i => Array.isArray(i.hashtags) ? i.hashtags : []);
+        return [...new Set([...settings.customHashtags, ...used])];
     }
     function status(item) {
         const hasCaption = !!(item.caption && item.caption.trim());
@@ -301,8 +309,29 @@ const CHANNEL_ICONS = {
         return isFinite(n) && n > 0 ? n : 0;
     }
 
-    function syncBudgetCurrency() {
-        fBudgetCur.textContent = settings.currency;
+    function normalizePostCurrency(c) {
+        return c === '₱' || c === 'PHP' ? '₱' : 'A$';
+    }
+
+    function postCurrencyOf(item, fallbackCur) {
+        const c = item && item.budgetCurrency;
+        if (!c) return fallbackCur;
+        return c === 'AUD' ? 'A$' : c;
+    }
+
+    function allocatedSummary(posts, fallbackCur) {
+        const totals = new Map();
+        posts.forEach(i => {
+            const amt = Number(i.budget) || 0;
+            if (!amt) return;
+            const c = postCurrencyOf(i, fallbackCur);
+            totals.set(c, (totals.get(c) || 0) + amt);
+        });
+        return [...totals.entries()].map(([c, amt]) => `${c}${money(amt)}`).join(' + ');
+    }
+
+    function syncBudgetCurrency(item) {
+        fBudgetCur.value = item && item.budgetCurrency ? normalizePostCurrency(item.budgetCurrency) : 'A$';
     }
 
     fVideo.addEventListener('input', () => fVideo.classList.remove('invalid'));
@@ -329,7 +358,28 @@ const CHANNEL_ICONS = {
 
     // ===== PAGE CHROME: HEADING AND ACCOUNT MENU =====
     const eyebrow = document.querySelector('.cal-header .eyebrow');
-    if (eyebrow) eyebrow.textContent = `CONTENT PLANNER · ${client.name.toUpperCase()}`;
+    const clientLogo = $('calClientLogo');
+
+    function renderClientHeader() {
+        if (eyebrow) eyebrow.textContent = `CONTENT PLANNER · ${client.name.toUpperCase()}`;
+        if (!clientLogo) return;
+
+        clientLogo.innerHTML = '';
+        if (client.logo) {
+            clientLogo.classList.add('has-logo');
+            clientLogo.setAttribute('aria-hidden', 'false');
+            const img = document.createElement('img');
+            img.src = client.logo;
+            img.alt = `${client.name} logo`;
+            clientLogo.appendChild(img);
+        } else {
+            clientLogo.classList.remove('has-logo');
+            clientLogo.setAttribute('aria-hidden', 'true');
+            clientLogo.textContent = (client.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+        }
+    }
+
+    renderClientHeader();
 
     $('calInitials').textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
     $('calName').textContent = me.name;
@@ -420,7 +470,7 @@ const CHANNEL_ICONS = {
         const q = filterSearch.value.trim().toLowerCase();
 
         if (q) {
-            const hay = `${item.title} ${item.caption} ${(item.channels || []).join(' ')}`.toLowerCase();
+            const hay = `${item.title} ${item.caption} ${(item.channels || []).join(' ')} ${(item.hashtags || []).join(' ')}`.toLowerCase();
             if (!hay.includes(q)) return false;
         }
 
@@ -948,44 +998,66 @@ const CHANNEL_ICONS = {
     }
 
     let addingChannel = false;
+    let addingHashtag = false;
 
-    function renderChannelPicker() {
-        channelList.innerHTML = '';
+    function renderChipPicker({
+        container,
+        countEl,
+        options,
+        selectedSet,
+        isAdding,
+        setAdding,
+        addChipLabel,
+        placeholder,
+        inputAriaLabel,
+        onAdd,
+        onToggle
+    }) {
+        container.innerHTML = '';
 
-        // One toggle chip per channel.
-        allChannels().forEach(name => {
+        const redraw = () => renderChipPicker({
+            container, countEl, options, selectedSet, isAdding, setAdding,
+            addChipLabel, placeholder, inputAriaLabel, onAdd, onToggle
+        });
+        const updateCount = () => {
+            countEl.textContent = `${selectedSet.size} selected`;
+        };
+
+        options().forEach(name => {
             const chip = el('button',
-                'channel-chip' + (draftChannels.has(name) ? ' on' : ''),
+                'channel-chip' + (selectedSet.has(name) ? ' on' : ''),
                 name
             );
 
             chip.type = 'button';
-            chip.setAttribute('aria-pressed', String(draftChannels.has(name)));
+            chip.setAttribute('aria-pressed', String(selectedSet.has(name)));
 
             chip.addEventListener('click', () => {
-                if (draftChannels.has(name)) {
-                    draftChannels.delete(name);
+                const nowSelected = !selectedSet.has(name);
+                if (nowSelected) {
+                    selectedSet.add(name);
                 } else {
-                    draftChannels.add(name);
+                    selectedSet.delete(name);
                 }
 
-                chip.classList.toggle('on', draftChannels.has(name));
-                chip.setAttribute('aria-pressed', String(draftChannels.has(name)));
-                updateChannelCount();
+                chip.classList.toggle('on', nowSelected);
+                chip.setAttribute('aria-pressed', String(nowSelected));
+                updateCount();
+                if (typeof onToggle === 'function') onToggle(name, nowSelected);
             });
 
-            channelList.appendChild(chip);
+            container.appendChild(chip);
         });
 
-        // The last item is either the add-channel chip or the inline box.
-        if (addingChannel) {
+        // The last item is either the add chip or the inline box.
+        if (isAdding()) {
             const wrap = el('span', 'channel-add-inline');
 
             const input = document.createElement('input');
             input.type = 'text';
-            input.placeholder = 'Channel name';
-            input.maxLength = 30;
-            input.setAttribute('aria-label', 'New channel name');
+            input.placeholder = placeholder;
+            input.maxLength = 40;
+            input.setAttribute('aria-label', inputAriaLabel);
 
             const add = el('button', 'channel-chip on', 'Add');
             add.type = 'button';
@@ -994,15 +1066,15 @@ const CHANNEL_ICONS = {
             cancel.type = 'button';
 
             const submit = () => {
-                if (addCustomChannel(input.value)) addingChannel = false;
-                renderChannelPicker();
+                if (onAdd(input.value)) setAdding(false);
+                redraw();
             };
 
             add.addEventListener('click', submit);
 
             cancel.addEventListener('click', () => {
-                addingChannel = false;
-                renderChannelPicker();
+                setAdding(false);
+                redraw();
             });
 
             input.addEventListener('keydown', (e) => {
@@ -1013,31 +1085,58 @@ const CHANNEL_ICONS = {
 
                 if (e.key === 'Escape') {
                     e.stopPropagation();
-                    addingChannel = false;
-                    renderChannelPicker();
+                    setAdding(false);
+                    redraw();
                 }
             });
 
             wrap.append(input, add, cancel);
-            channelList.appendChild(wrap);
+            container.appendChild(wrap);
             input.focus();
         } else {
-            const addChip = el('button', 'channel-chip add', '+ Add a new channel');
+            const addChip = el('button', 'channel-chip add', addChipLabel);
             addChip.type = 'button';
 
             addChip.addEventListener('click', () => {
-                addingChannel = true;
-                renderChannelPicker();
+                setAdding(true);
+                redraw();
             });
 
-            channelList.appendChild(addChip);
+            container.appendChild(addChip);
         }
 
-        updateChannelCount();
+        updateCount();
     }
 
-    function updateChannelCount() {
-        channelCount.textContent = `${draftChannels.size} selected`;
+    function renderChannelPicker() {
+        renderChipPicker({
+            container: channelList,
+            countEl: channelCount,
+            options: allChannels,
+            selectedSet: draftChannels,
+            isAdding: () => addingChannel,
+            setAdding: (v) => { addingChannel = v; },
+            addChipLabel: '+ Add a new channel',
+            placeholder: 'Channel name',
+            inputAriaLabel: 'New channel name',
+            onAdd: addCustomChannel
+        });
+    }
+
+    function renderHashtagPicker() {
+        renderChipPicker({
+            container: hashtagList,
+            countEl: hashtagCount,
+            options: allHashtags,
+            selectedSet: draftHashtags,
+            isAdding: () => addingHashtag,
+            setAdding: (v) => { addingHashtag = v; },
+            addChipLabel: '+ Add a new hashtag',
+            placeholder: '#hashtag',
+            inputAriaLabel: 'New hashtag',
+            onAdd: addCustomHashtags,
+            onToggle: (tag, selected) => syncCaptionHashtag(tag, selected)
+        });
     }
 
     function setArtwork(dataUrl) {
@@ -1082,11 +1181,15 @@ const CHANNEL_ICONS = {
         fVideo.value = item ? (item.videoUrl || '') : '';
 
         fVideo.classList.remove('invalid');
-        syncBudgetCurrency();
+        syncBudgetCurrency(item);
 
         draftChannels = new Set(item ? item.channels : ['Facebook', 'Instagram']);
         addingChannel = false;
         renderChannelPicker();
+
+        draftHashtags = new Set(item && Array.isArray(item.hashtags) ? item.hashtags : []);
+        addingHashtag = false;
+        renderHashtagPicker();
 
         fArtwork.value = '';
         setArtwork(item ? item.artwork : null);
@@ -1144,6 +1247,82 @@ const CHANNEL_ICONS = {
         }
 
         draftChannels.add(finalName);
+        return true;
+    }
+
+    // ===== ADD CUSTOM HASHTAGS =====
+    function escapeRegExp(s) {
+        return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function syncCaptionHashtag(tag, added) {
+        const raw = fCaption.value;
+        const lines = raw.replace(/\r\n/g, '\n').split('\n');
+        const isTagLine = (line) => {
+            const trimmed = line.trim();
+            return !!trimmed && trimmed.split(/\s+/).every(tok => /^#[^\s#]+$/.test(tok));
+        };
+
+        if (added) {
+            const existsRe = new RegExp(`(^|\\s)${escapeRegExp(tag)}(?=\\s|$)`, 'i');
+            if (existsRe.test(raw)) return;
+
+            while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+            if (!lines.length) {
+                fCaption.value = tag;
+            } else if (isTagLine(lines[lines.length - 1])) {
+                lines[lines.length - 1] = `${lines[lines.length - 1].trim()} ${tag}`;
+                fCaption.value = lines.join('\n');
+            } else {
+                fCaption.value = `${lines.join('\n')}\n\n${tag}`;
+            }
+        } else {
+            const removeRe = new RegExp(`(^|\\s)${escapeRegExp(tag)}(?=\\s|$)`, 'gi');
+            for (let i = lines.length - 1; i >= 0; i--) {
+                if (!lines[i].trim()) continue;
+                if (isTagLine(lines[i])) {
+                    lines[i] = lines[i].replace(removeRe, ' ').replace(/\s+/g, ' ').trim();
+                }
+                break;
+            }
+            while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+            fCaption.value = lines.join('\n');
+        }
+    }
+
+    function normalizeHashtags(raw) {
+        return String(raw || '')
+            .split(/[\s,]+/)
+            .map(t => t.replace(/^#+/, '').trim())
+            .filter(Boolean)
+            .map(t => '#' + t);
+    }
+
+    function addCustomHashtags(raw) {
+        const tags = normalizeHashtags(raw);
+        if (!tags.length) return false;
+
+        let addedNew = false;
+        tags.forEach(tag => {
+            const existing = allHashtags().find(h => h.toLowerCase() === tag.toLowerCase());
+            const finalTag = existing || tag;
+
+            if (!existing) {
+                settings.customHashtags.push(tag);
+                addedNew = true;
+            }
+            draftHashtags.add(finalTag);
+            syncCaptionHashtag(finalTag, true);
+        });
+
+        if (addedNew) {
+            try {
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+            } catch (e) {
+                // Saved with the post instead.
+            }
+        }
+
         return true;
     }
 
@@ -1249,9 +1428,11 @@ const CHANNEL_ICONS = {
             category: fCategory.value,
             goal: fGoal.value,
             channels: [...draftChannels],
+            hashtags: [...draftHashtags],
             caption: fCaption.value.trim(),
             artwork: draftArtwork,
             budget: parseBudget(fBudget.value),
+            budgetCurrency: normalizePostCurrency(fBudgetCur.value),
             videoUrl
         };
 
@@ -1370,6 +1551,14 @@ const CHANNEL_ICONS = {
 
     // Refresh content and discussion status when another tab changes storage.
     window.addEventListener('storage', (e) => {
+        if (e.key === Auth.KEY) {
+            const latest = Auth.load().clients.find(c => c.id === clientId);
+            if (latest) {
+                client = latest;
+                renderClientHeader();
+            }
+            return;
+        }
         if (e.key !== STORAGE_KEY && e.key !== APPROVAL_KEY && e.key !== SEEN_KEY) return;
 
         items = load(STORAGE_KEY, []);
@@ -1508,17 +1697,18 @@ const CHANNEL_ICONS = {
         $('currencySelect').value = settings.currency;
 
         const allocated = month.reduce(
-            (sum, i) => sum + (Number(i.budget) || 0),
+            (sum, i) => sum + (postCurrencyOf(i, settings.currency) === settings.currency ? (Number(i.budget) || 0) : 0),
             0
         );
+        const allocatedText = allocatedSummary(month, settings.currency);
 
         const planned = settings.budget[monthKey()] || 0;
         const budgetNote = document.querySelector('.budget-text span');
 
         if (budgetNote) {
-            budgetNote.textContent = allocated
-                ? `Allocated to posts: ${settings.currency}${money(allocated)}` +
-                  (planned
+            budgetNote.textContent = allocatedText
+                ? `Allocated to posts: ${allocatedText}` +
+                  (planned && allocated
                     ? ` of ${settings.currency}${money(planned)}${allocated > planned ? ' (over budget)' : ''}`
                     : '')
                 : 'Planned paid media spend this month';
@@ -1936,7 +2126,8 @@ const CHANNEL_ICONS = {
 
         const approval = loadApprovals()[key];
         const planned = Number(settings.budget[key]) || 0;
-        const allocated = month.reduce((sum, i) => sum + (Number(i.budget) || 0), 0);
+        const allocated = month.reduce((sum, i) => sum + (postCurrencyOf(i, cur) === cur ? (Number(i.budget) || 0) : 0), 0);
+        const allocatedText = allocatedSummary(month, cur);
         const notes = settings.notes[key] || [];
         const theme = (settings.theme[key] || '').trim();
         const tagline = (settings.tagline[key] || '').trim();
@@ -2205,7 +2396,7 @@ const CHANNEL_ICONS = {
                     formatTime(it.time),
                     it.category,
                     it.goal ? `Goal: ${it.goal}` : '',
-                    it.budget ? `Budget: ${cur}${money(it.budget)}` : ''
+                    it.budget ? `Budget: ${postCurrencyOf(it, cur)}${money(it.budget)}` : ''
                 ].filter(Boolean).join(' · ')));
 
                 const chs = el('div', 'rp-chs');
@@ -2218,6 +2409,10 @@ const CHANNEL_ICONS = {
                 body.appendChild(chs);
 
                 body.appendChild(el('p', 'rp-caption' + (s.hasCaption ? '' : ' empty'), s.hasCaption ? it.caption : 'No caption yet.'));
+
+                if (Array.isArray(it.hashtags) && it.hashtags.length) {
+                    body.appendChild(el('p', 'rp-tags', it.hashtags.join(' ')));
+                }
 
                 if (it.videoUrl) {
                     const a = el('a', 'rp-link', it.videoUrl);
@@ -2241,7 +2436,7 @@ const CHANNEL_ICONS = {
         const bk = el('div', 'rp-kpis three');
         [
             ['Planned media budget', `${cur}${money(planned)}`, 'for the month', ''],
-            ['Allocated to posts', `${cur}${money(allocated)}`, `${plural(month.filter(i => i.budget).length, 'post')} with a budget`, ''],
+            ['Allocated to posts', allocatedText || `${cur}${money(0)}`, `${plural(month.filter(i => i.budget).length, 'post')} with a budget`, ''],
             [remaining < 0 ? 'Over budget by' : 'Remaining', `${cur}${money(Math.abs(remaining))}`, planned ? `${pct(allocated, planned)}% allocated` : 'no budget set', remaining < 0 ? ' warn' : '']
         ].forEach(([label, value, note, cls]) => {
             const k = el('div', 'rp-kpi' + cls);
@@ -2266,7 +2461,7 @@ const CHANNEL_ICONS = {
                 const row = el('div', 'rp-line');
                 row.append(
                     el('span', '', `${prettyDate(i.date)} · ${i.title || 'Untitled content'}`),
-                    el('b', '', `${cur}${money(i.budget)}`)
+                    el('b', '', `${postCurrencyOf(i, cur)}${money(i.budget)}`)
                 );
                 tbl.appendChild(row);
             });
@@ -2393,6 +2588,27 @@ const CHANNEL_ICONS = {
         $('printReportBtn').addEventListener('click', openReport);
 
     // ===== INITIALIZE CALENDAR =====
+    const calendarPage = document.querySelector('.calendar-page');
+    const calHeader = document.querySelector('.cal-header');
+    const calToolbar = document.querySelector('.cal-toolbar');
+    const calCard = document.querySelector('.cal-card');
+    function syncStickyOffset() {
+        if (calendarPage && calHeader) {
+            calendarPage.style.setProperty('--cal-page-head-h', `${calHeader.offsetHeight}px`);
+        }
+        if (calToolbar && calCard) {
+            calCard.style.setProperty('--cal-toolbar-h', `${calToolbar.offsetHeight}px`);
+        }
+    }
+    syncStickyOffset();
+    if (window.ResizeObserver) {
+        const ro = new ResizeObserver(syncStickyOffset);
+        if (calHeader) ro.observe(calHeader);
+        if (calToolbar) ro.observe(calToolbar);
+    } else {
+        window.addEventListener('resize', syncStickyOffset);
+    }
+
     renderAll();
 
     // If opened from the post page's Edit Content button,

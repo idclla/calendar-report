@@ -175,6 +175,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ===== PAGE CHROME =====
     // The sidebar owns the nav and logout. The top-right bar holds notifications (#notifMount) and the account menu.
+    function renderClientLogo() {
+        const logoSlot = $('clClientLogo');
+        if (!logoSlot) return;
+        const record = Auth.load().clients.find(c => c.id === clientId);
+        const logo = record && record.logo ? record.logo : '';
+        const name = (record && record.name) || me.name || '';
+        logoSlot.innerHTML = '';
+        if (logo) {
+            logoSlot.classList.add('has-logo');
+            logoSlot.setAttribute('aria-hidden', 'false');
+            const img = document.createElement('img');
+            img.src = logo;
+            img.alt = `${name} logo`;
+            logoSlot.appendChild(img);
+        } else {
+            logoSlot.classList.remove('has-logo');
+            logoSlot.setAttribute('aria-hidden', 'true');
+            logoSlot.textContent = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+        }
+    }
+
+    renderClientLogo();
     $('clInitials').textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
     $('clName').textContent = me.name;
     $('clSignOut').addEventListener('click', () => Auth.signOut(LOGIN_URL));
@@ -184,6 +206,22 @@ document.addEventListener('DOMContentLoaded', () => {
         if (menu.open && !menu.contains(e.target)) menu.open = false;
     });
 
+    const calSection = $('viewCalendar');
+    const clCalHead = document.querySelector('.cl-cal-head');
+    const clToolbar = document.querySelector('.cl-cal .cl-toolbar');
+    function syncClientStickyOffset() {
+        if (!calSection || calSection.hidden) return;
+        if (clCalHead) calSection.style.setProperty('--cl-head-h', `${clCalHead.offsetHeight}px`);
+        if (clToolbar) calSection.style.setProperty('--cl-toolbar-h', `${clToolbar.offsetHeight}px`);
+    }
+    if (window.ResizeObserver) {
+        const ro = new ResizeObserver(syncClientStickyOffset);
+        if (clCalHead) ro.observe(clCalHead);
+        if (clToolbar) ro.observe(clToolbar);
+    } else {
+        window.addEventListener('resize', syncClientStickyOffset);
+    }
+
     function setTab(name, updateUrl) {
         tab = name;
         $('viewOverview').hidden = name !== 'overview';
@@ -191,6 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (updateUrl) history.replaceState(null, '', name === 'calendar' ? '#calendar' : window.location.pathname + window.location.search);
         window.dispatchEvent(new CustomEvent('client:tab', { detail: name })); // sidebar listens to highlight the active item
         refresh();
+        syncClientStickyOffset();
     }
 
     // Sidebar links point to "#overview" and "#calendar"
@@ -797,6 +836,7 @@ $('clDays').addEventListener('click', (e) => {
 
     // Update live when the project manager changes something in another tab
     window.addEventListener('storage', (e) => {
+        if (e.key === Auth.KEY) renderClientLogo();
         if (e.key === STORAGE_KEY || e.key === SETTINGS_KEY || e.key === APPROVAL_KEY) refresh();
     });
 

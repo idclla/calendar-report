@@ -28,9 +28,12 @@
 
         <!-- PAGE HEADER -->
         <header class="cal-header">
-            <div>
-                <span class="eyebrow">CONTENT PLANNER</span>
-                <h1>Content calendar</h1>
+            <div class="cal-header-brand">
+                <div class="cal-client-logo" id="calClientLogo" aria-hidden="true"></div>
+                <div class="cal-header-title">
+                    <span class="eyebrow">CONTENT PLANNER</span>
+                    <h1>Content calendar</h1>
+                </div>
             </div>
 
             <div class="cal-header-actions">
@@ -248,9 +251,9 @@
 
                         <div class="budget-input">
                             <select id="currencySelect" aria-label="Currency">
+                                <option value="A$" selected>A$</option>
                                 <option value="₱">₱</option>
                                 <option value="$">$</option>
-                                <option value="A$">A$</option>
                                 <option value="€">€</option>
                                 <option value="£">£</option>
                             </select>
@@ -448,7 +451,10 @@
                             </label>
 
                             <div class="money-input">
-                                <span id="fBudgetCur">AUD</span>
+                                <select id="fBudgetCur" aria-label="Post budget currency">
+                                    <option value="A$" selected>AUD (A$)</option>
+                                    <option value="₱">PHP (₱)</option>
+                                </select>
                                 <input
                                     type="text"
                                     id="fBudget"
@@ -481,6 +487,20 @@
                             rows="5"
                             placeholder="Write the social caption here..."
                         ></textarea>
+                    </div>
+
+                    <div class="field channels-field">
+                        <div class="label-row">
+                            <label id="hashtagLabel">Hashtags <small>optional</small></label>
+                            <small id="hashtagCount">0 selected</small>
+                        </div>
+
+                        <div
+                            class="channel-chips"
+                            id="hashtagList"
+                            role="group"
+                            aria-labelledby="hashtagLabel"
+                        ></div>
                     </div>
 
                 </div>
