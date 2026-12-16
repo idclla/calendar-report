@@ -621,9 +621,17 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
         }
 
         const meta = el('div', 'card-meta');
-        const left = el('div');
+        const left = el('div', 'card-meta-left');
+
         left.style.minWidth = '0';
-        left.appendChild(el('span', 'card-time', formatTime(item.time)));
+
+        const dateTimeText = compact
+            ? `${prettyDate(item.date)} · ${formatTime(item.time)}`
+            : formatTime(item.time);
+
+        left.appendChild(
+            el('span', 'card-time', dateTimeText)
+        );
 
         // Channel icons (up to 4, then +N). Hover shows the channel name.
         const ch = item.channels || [];
@@ -731,7 +739,24 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
             cell.dataset.date = dateStr;
 
             const top = el('div', 'day-top');
-            top.appendChild(el('span', 'day-num', date.getDate()));
+
+            const dateGroup = el('div', 'day-date-group');
+
+            dateGroup.appendChild(
+                el('span', 'day-num', date.getDate())
+            );
+
+            const dayBudget = items
+                .filter(item => item.date === dateStr)
+                .reduce((total, item) => total + (Number(item.budget) || 0), 0);
+
+            if (dayBudget > 0) {
+                const budgetIndicator = el('span', 'day-budget-indicator', 'A$');
+                budgetIndicator.title = 'This date has an allocated budget';
+                dateGroup.appendChild(budgetIndicator);
+            }
+
+            top.appendChild(dateGroup);
 
             if (canEdit) {
                 const addBtn = el('button', 'add-day');

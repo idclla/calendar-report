@@ -12,7 +12,7 @@ const ADMIN_ACCOUNTS = [
    Example: { name: 'Jane Cruz', email: 'jane@1pt.com.au', password: 'ChangeMe123' } */
 const PM_ACCOUNTS = [
     { name: 'Jiko Aries', email: 'jiko@1pt.com.au', password: 'jiko2026' },
-   { name: 'Iricka Insuma', email: 'iricka@1pt.com.au', password: 'iricka2026' }
+    { name: 'Jane Doe', email: 'jane@1pt.com.au', password: 'jane2026' }
 ];
 
 const EXEC_ACCOUNTS = [
