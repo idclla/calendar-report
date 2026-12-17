@@ -12,7 +12,7 @@
 
     const DATA_KEY = 'cc-portal-v2';
     const DONE_STATUSES = ['approved', 'published', 'done'];
-    const ROLE_LABEL = { admin: 'Administrator', exec: 'Executive', pm: 'Project manager', client: 'Client' };
+    const ROLE_LABEL = { admin: 'Administrator', exec: 'Executive', pm: 'Account Manager', client: 'Client' };
 
     const $ = (s, e = document) => e.querySelector(s);
     const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -352,7 +352,7 @@ html[data-theme=dark] .cm-soc-del:hover{background:#303037}
         const data = loadData();
         let clients = Array.isArray(data.clients) ? data.clients : [];
         if (me.role === 'client') clients = clients.filter(c => c.id === me.id);   // clients only ever see themselves
-        if (me.role === 'pm') clients = clients.filter(c => c.pmId === me.id);     // project managers only see their own clients
+        if (me.role === 'pm') clients = clients.filter(c => c.pmId === me.id);     // Account Managers only see their own clients
         const posts = [];
         renderStatCards(clients);
         const q = ($('#clientSearch')?.value || '').trim().toLowerCase();
@@ -365,7 +365,7 @@ html[data-theme=dark] .cm-soc-del:hover{background:#303037}
     }
 
     /* ========================================
-       ADD CLIENT (project managers only)
+       ADD CLIENT (Account Managers only)
     ======================================== */
     const genPw = () => {
         const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -610,7 +610,7 @@ html[data-theme=dark] .cm-soc-del:hover{background:#303037}
                 email: result.email,
                 password: result.password,
                 pwChanged: false,
-                pmId: me.id,   // a project manager's new clients are always theirs
+                pmId: me.id,   // a Account Manager's new clients are always theirs
                 phone: result.phone,
                 website: result.website,
                 socials,
@@ -661,7 +661,7 @@ html[data-theme=dark] .cm-soc-del:hover{background:#303037}
     /* Refresh when you come back with the browser's Back button */
     window.addEventListener('pageshow', e => { if (e.persisted) renderClients(); });
 
-    /* Only project managers add clients (admins do it from the admin page) */
+    /* Only Account Managers add clients (admins do it from the admin page) */
     if (me.role !== 'pm') { const b = $('#addClientBtn'); if (b) b.style.display = 'none'; }
 
     try { setupAccountMenu(); } catch (err) { console.error('Could not set up the account menu:', err); }

@@ -1,7 +1,7 @@
 /* =====================================================================
    CLIENT PORTAL — v4 (calendar palette)
    Same markup and layout as v3. Only the look changed, so it matches
-   the project manager's calendar page: same red, same greys, same
+   the Account Manager's calendar page: same red, same greys, same
    14px cards, 8px controls, light borders and soft shadow.
    Goes with the same client.js. Dark mode runs on variables.
 ===================================================================== */
@@ -1864,7 +1864,7 @@ html[data-theme="dark"] .cl-toast {
 }
 
 /* ===================================================================
-   CALENDAR GRID — same as the project manager's: ruled cells, sticky
+   CALENDAR GRID — same as the Account Manager's: ruled cells, sticky
    toolbar and weekday row, post cards with a coloured left edge
 =================================================================== */
 .cl-cal {

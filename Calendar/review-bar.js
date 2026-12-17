@@ -1,5 +1,5 @@
-/* Review bar for the project manager's calendar.
-   The project manager presses one button when the month is ready; that is what notifies the client.
+/* Review bar for the Account Manager's calendar.
+   The Account Manager presses one button when the month is ready; that is what notifies the client.
    Saving or creating individual content sends nothing.
 
    Uses the same storage as the client page:
@@ -92,7 +92,7 @@ window.ReviewBar = (() => {
 
         const [y, m] = month.split('-').map(Number);
         const name = new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long' });
-        // executives also tell the project manager; a project manager only tells the client
+        // executives also tell the Account Manager; a Account Manager only tells the client
         const roles = me.role === 'exec' ? ['client', 'pm'] : ['client'];
         Auth.notify({
             to: Auth.audience(clientId, roles, me),

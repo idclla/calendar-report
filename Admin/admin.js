@@ -1,4 +1,4 @@
-/* Admin page: manage project managers, executives and clients.
+/* Admin page: manage Account Managers, executives and clients.
    Only a signed-in administrator can open this page. */
 (() => {
     'use strict';
@@ -45,10 +45,10 @@
 
     const TABS = {
         pm: {
-            label: 'Project managers',
-            who: 'project manager',
-            add: 'Add project manager',
-            blurb: 'Create logins for project managers. Clients are assigned to a project manager when you add or edit them.'
+            label: 'Account Managers',
+            who: 'Account Manager',
+            add: 'Add Account Manager',
+            blurb: 'Create logins for Account Managers. Clients are assigned to a Account Manager when you add or edit them.'
         },
         exec: {
             label: 'Executives',
@@ -60,7 +60,7 @@
             label: 'Clients',
             who: 'client',
             add: 'Add client',
-            blurb: 'Create client logins and assign each client to a project manager. Clients a project manager creates are assigned to them automatically.'
+            blurb: 'Create client logins and assign each client to a Account Manager. Clients a Account Manager creates are assigned to them automatically.'
         }
     };
 
@@ -359,11 +359,11 @@
                                 ${(Array.isArray(u.socials) ? u.socials : []).map(socialRow).join('')}
                             </div>
                             <button type="button" class="ad-btn ad-soc-add" data-soc-add>+ Add social media platform</button>
-                            <small class="ad-hint">Just paste the link. The icon is picked automatically and is all the project manager will see.</small>
+                            <small class="ad-hint">Just paste the link. The icon is picked automatically and is all the Account Manager will see.</small>
                         </div>
 
                         <label>
-                            Assigned project manager
+                            Assigned Account Manager
 
                             <select id="ad-m">
                                 <option value="">Unassigned</option>

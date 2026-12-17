@@ -52,13 +52,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // ===== WHO IS HERE, AND WHOSE CALENDAR IS THIS =====
     const LOGIN_URL = '../login/login.html';
     const DASHBOARD_URL = '../Dashboard/dashboard.html';
-    const ROLE_LABEL = { pm: 'Project manager', exec: 'Executive', client: 'Client' };
+    const ROLE_LABEL = { pm: 'Account Manager', exec: 'Executive', client: 'Client' };
 
     if (typeof Auth === 'undefined') {
         document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif">auth.js is not loaded. Add ../accounts.js and ../auth.js to calendar.html.</p>';
         return;
     }
-    // Clients have their own page (Client/client.html). This page is for project managers and executives.
+    // Clients have their own page (Client/client.html). This page is for Account Managers and executives.
     const me = Auth.requireRole(['pm', 'exec'], LOGIN_URL);
     if (!me) return;
 

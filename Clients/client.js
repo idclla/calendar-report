@@ -1,7 +1,7 @@
 /* Client portal: overview dashboard, a view-only calendar with one approval per month,
    and a revision request form on each post.
    Clients can look at posts, approve the month and request changes. They can't edit content.
-   Reads the same saved calendar the project manager works in (one per client).
+   Reads the same saved calendar the Account Manager works in (one per client).
    Navigation, account actions and logout live in sidebar.js. */
 document.addEventListener('DOMContentLoaded', () => {
     const $ = (id) => document.getElementById(id);
@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const clientId = me.id;
     const myKey = 'client:' + me.id;
-    const STORAGE_KEY = 'onepoint-content-items:' + clientId;      // the calendar (shared with the project manager)
+    const STORAGE_KEY = 'onepoint-content-items:' + clientId;      // the calendar (shared with the Account Manager)
     const SETTINGS_KEY = 'onepoint-content-settings:' + clientId;  // monthly theme and tagline
     const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId; // one approval per month: { "2026-12": { status, note, at, by } }
     const MAX_REVISION = 500;                                      // characters allowed in a revision request
@@ -51,7 +51,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try { localStorage.setItem(APPROVAL_KEY, JSON.stringify(all)); return true; }
         catch (e) { toast('Could not save. Browser storage is full.'); return false; }
     }
-    // Always re-read the calendar just before changing one post, so nothing the project manager saved is overwritten.
+    // Always re-read the calendar just before changing one post, so nothing the Account Manager saved is overwritten.
     function mutate(id, fn) {
         const items = loadItems();
         const item = items.find(i => i.id === id);
@@ -79,7 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function snippet(text) { return text.length > 90 ? text.slice(0, 90) + '…' : text; }
 
     // empty | working | awaiting | approved
-    // 'awaiting' only after the project manager has sent the month for review.
+    // 'awaiting' only after the Account Manager has sent the month for review.
     function monthStatus(mk) {
         const posts = loadItems().filter(i => (i.date || '').startsWith(mk));
         if (!posts.length) return 'empty';
@@ -87,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const a = loadApprovals()[mk];
         if (a && a.status === 'approved') return 'approved';
         if (a && a.status === 'submitted') return 'awaiting';
-        return 'working';   // not sent by the project manager yet
+        return 'working';   // not sent by the Account Manager yet
     }
     // A post's calendar colour follows its month
     function reviewState(item) {
@@ -107,7 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
         toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
     }
 
-    // Tell the project manager and executives about something this client did.
+    // Tell the Account Manager and executives about something this client did.
     function tell(title, message, dedupe, item) {
         Auth.notify({
             to: Auth.audience(clientId, ['pm', 'exec'], me),
@@ -122,7 +122,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Revision requests are saved as comments with kind 'revision', so the project manager's side keeps working.
+    // Revision requests are saved as comments with kind 'revision', so the Account Manager's side keeps working.
     function newEntry(kind, text) {
         return {
             id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
@@ -131,7 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
-    // One open revision request per post at a time: it stays open until the project manager marks it as revised
+    // One open revision request per post at a time: it stays open until the Account Manager marks it as revised
     // or the client withdraws it. While it is open the client can add details to it, but not send a second one.
     const isOpenRevision = (c) => c.kind === 'revision' && !c.resolvedAt && !c.withdrawnAt;
     const openRevision = (item) => (item.comments || []).filter(isOpenRevision).pop();
@@ -306,7 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
         month.forEach(i => (i.channels || []).forEach(c => { byChannel[c] = (byChannel[c] || 0) + 1; }));
         const channels = Object.entries(byChannel).sort((a, b) => b[1] - a[1]);
 
-        // revision requests still waiting on the project manager
+        // revision requests still waiting on the Account Manager
         const openCount = items.filter(i => openRevision(i)).length;
 
         // the month as a ribbon: one cell per day, coloured where a post is planned
@@ -343,7 +343,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="cl-hero-top"><h2>${esc(monthName)} <small>${nowD.getFullYear()}</small></h2><span class="cl-d-pill ${pill[0]}">${pill[1]}</span></div>
                 <button type="button" class="cl-cta" data-go="calendar">${status === 'awaiting' ? 'Review and approve' : 'Open calendar'}</button>
                 <div class="cl-hero-big"><b>${month.length}</b> planned ${month.length === 1 ? 'post' : 'posts'}</div>
-                <p>${month.length ? 'Your project manager has prepared your content for this month.' : 'Your project manager is still planning this month.'}</p>
+                <p>${month.length ? 'Your Account Manager has prepared your content for this month.' : 'Your Account Manager is still planning this month.'}</p>
                 <ol class="cl-steps" aria-label="Approval progress">
                     <li class="${steps[0]}">Preparing</li>
                     <li class="${steps[1]}">Your review</li>
@@ -371,7 +371,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="cl-card cl-tile">
             <div class="cl-tile-top"><span class="cl-tile-ico">${ICON_PENCIL}</span><span class="cl-tile-label">Open requests</span></div>
             <b>${openCount}</b>
-            <span class="cl-tile-sub">${openCount ? 'Waiting on your project manager' : 'Nothing waiting'}</span>
+            <span class="cl-tile-sub">${openCount ? 'Waiting on your Account Manager' : 'Nothing waiting'}</span>
         </div>
 
         <div class="cl-dash-bottom">
@@ -390,7 +390,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${convos.length ? convos.map(({ item, last }) => {
                     const mine = last.byKey === myKey;
                     const line = mine ? (last.kind === 'revision' ? (last.resolvedAt ? 'Revision completed' : last.withdrawnAt ? 'Request withdrawn' : 'Revision requested · awaiting update') : 'You sent a message')
-                        : (last.role === 'pm' ? 'Your project manager replied' : `${last.by} commented`);
+                        : (last.role === 'pm' ? 'Your Account Manager replied' : `${last.by} commented`);
                     return `
                 <button type="button" class="cl-d-row" data-post="${esc(item.id)}">
                     <span class="cl-d-chat">${ICON_CHAT}</span>
@@ -425,7 +425,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (s === 'empty') {
             html = `<p class="cl-info">Nothing is planned for ${esc(name)} yet.</p>`;
         } else if (s === 'working') {
-            html = `<p class="cl-info">Your project manager is still preparing ${esc(name)}. You’ll be notified when the calendar is ready for your approval.</p>`;
+            html = `<p class="cl-info">Your Account Manager is still preparing ${esc(name)}. You’ll be notified when the calendar is ready for your approval.</p>`;
         } else if (s === 'approved') {
             if (dismissedApprovals.has(mk)) {
                 // already shown for 5 seconds: keep it hidden
@@ -715,7 +715,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <span class="cl-rev-ico">${ICON_PENCIL}</span>
                             <div>
                                 <h3>Revision requested</h3>
-                                <p>Your project manager has been notified. You can send a new request once this one is marked as revised.</p>
+                                <p>Your Account Manager has been notified. You can send a new request once this one is marked as revised.</p>
                             </div>
                         </div>
                         <div class="cl-rev-open">
@@ -737,8 +737,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         <div class="cl-rev-head">
                             <span class="cl-rev-ico">${ICON_PENCIL}</span>
                             <div>
-                                <h3>Request a Revision</h3>
-                                <p>Instead of opening a discussion, you can request changes directly for this post. Your Project Manager will be notified right away.</p>
+                                <h3>Feedback</h3>
+                                <p>Instead of opening a discussion, you can request changes directly for this post. Your Account Manager will be notified right away.</p>
                             </div>
                         </div>
                         ${revStatus}
@@ -813,7 +813,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (blocked) { toast('You already have an open request. Add your details to it instead.'); refresh(); return; }
             tell('Revision requested', `${me.name} requested changes on ${labelOf(item)}: “${snippet(text)}”`, null, item);
             box.value = '';
-            toast('Revision request sent. Your project manager has been notified.');
+            toast('Revision request sent. Your Account Manager has been notified.');
         } else if (e.target.closest('[data-add]')) {
             const box = $('cmAdd');
             const text = box.value.trim();
@@ -827,7 +827,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!added) { toast('That request was already marked as revised.'); refresh(); return; }
             tell('Revision updated', `${me.name} added details to the revision request on ${labelOf(item)}: “${snippet(text)}”`, null, item);
             box.value = '';
-            toast('Details added. Your project manager has been notified.');
+            toast('Details added. Your Account Manager has been notified.');
         } else if (e.target.closest('[data-withdraw]')) {
             if (!confirm('Withdraw this revision request?')) return;
             let withdrawn = false;
@@ -923,7 +923,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (openId) renderPost();
     }
 
-    // Update live when the project manager changes something in another tab
+    // Update live when the Account Manager changes something in another tab
     window.addEventListener('storage', (e) => {
         if (e.key === Auth.KEY) renderClientLogo();
         if (e.key === STORAGE_KEY || e.key === SETTINGS_KEY || e.key === APPROVAL_KEY) refresh();
