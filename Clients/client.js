@@ -501,18 +501,41 @@ document.addEventListener('DOMContentLoaded', () => {
         const title = esc(it.title || 'Untitled content');
         const caption = !!(it.caption && it.caption.trim());
         const art = !!(it.artwork || it.videoUrl);
+        const hasBudget = Number(it.budget) > 0;
+
         const icons = (it.channels || []).map(c => {
             const key = Object.keys(ICONS).find(k => c.toLowerCase().includes(k));
             return key
                 ? `<i class="fa-brands ${ICONS[key][0]}" style="color:${ICONS[key][1]}" title="${esc(c)}"></i>`
                 : `<b title="${esc(c)}">${esc(c.charAt(0).toUpperCase())}</b>`;
         }).join('');
+
         return `<div class="cl-post st-${reviewState(it)}" data-post="${esc(it.id)}" role="button" tabindex="0" title="${title}">
-            <div class="cl-post-top"><span class="cl-post-title">${title}</span>
-                <b class="cl-tag${caption ? '' : ' need'}">${caption ? 'C✓' : 'C'}</b><b class="cl-tag${art ? '' : ' need'}">${art ? 'A✓' : 'A'}</b></div>
-            <div class="cl-post-meta"><span>${esc(fmtTime(it.time))}</span><span class="cl-post-icons">${icons}</span>
-                ${caption ? `<button type="button" class="cl-post-copy" data-copy-id="${esc(it.id)}" aria-label="Copy caption" title="Copy caption"><i class="fa-regular fa-copy"></i></button>` : ''}</div>
-        </div>`;
+        <div class="cl-post-top">
+            <span class="cl-post-title">${title}</span>
+            <b class="cl-tag${caption ? '' : ' need'}">${caption ? 'C✓' : 'C'}</b>
+            <b class="cl-tag${art ? '' : ' need'}">${art ? 'A✓' : 'A'}</b>
+        </div>
+
+        <div class="cl-post-meta">
+            <span>${esc(fmtTime(it.time))}</span>
+
+            ${hasBudget ? `
+                <span class="cl-post-budget" title="This post has an allocated budget">A$</span>
+            ` : ''}
+
+            <span class="cl-post-icons">${icons}</span>
+
+            ${caption ? `
+                <button type="button" class="cl-post-copy"
+                    data-copy-id="${esc(it.id)}"
+                    aria-label="Copy caption"
+                    title="Copy caption">
+                    <i class="fa-regular fa-copy"></i>
+                </button>
+            ` : ''}
+        </div>
+    </div>`;
     }
 
     // Copy without opening the post
