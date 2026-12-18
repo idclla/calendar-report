@@ -25,6 +25,14 @@
             show('Could not load script: ' + (e.target.getAttribute('src') || ''));
             return;
         }
+
+        // "Script error." with no file is the browser hiding an error from a script on another site
+        // (the icon library or the optional chat widget). It says nothing useful, so only log it.
+        if (e.message === 'Script error.' && !e.filename) {
+            console.warn('A script from another site reported an error (details hidden by the browser).');
+            return;
+        }
+
         const file = String(e.filename || '').split('/').pop();
         show(`${e.message}${file ? ` (${file}:${e.lineno})` : ''}`);
     }, true);
@@ -81,6 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const STORAGE_KEY = 'onepoint-content-items:' + clientId;
     const SETTINGS_KEY = 'onepoint-content-settings:' + clientId;
     const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId;
+    const GOALS_KEY = 'onepoint-content-goals:' + clientId;   // goals the client sets on their portal
 
     const DEFAULT_CHANNELS = [
         'Facebook', 'Instagram', 'LinkedIn', 'Threads', 'TikTok', 'YouTube',
@@ -598,6 +607,7 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
         $('statArtworks').textContent = month.filter(i => !status(i).hasArt).length;
     }
 
+
     // ===== CONTENT CARD =====
     function buildCard(item, compact = false) {
         const s = status(item);
@@ -621,31 +631,49 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
         }
 
         const meta = el('div', 'card-meta');
-        const left = el('div', 'card-meta-left');
-
+        const left = el('div');
         left.style.minWidth = '0';
 
-        const dateTimeText = compact
-            ? `${prettyDate(item.date)} · ${formatTime(item.time)}`
-            : formatTime(item.time);
+        // Display post time.
+        left.appendChild(el('span', 'card-time', formatTime(item.time)));
 
-        left.appendChild(
-            el('span', 'card-time', dateTimeText)
-        );
-
-        // Channel icons (up to 4, then +N). Hover shows the channel name.
+        // Restore selected social media channel icons.
+        // Show up to 4 icons, then +N for additional channels.
         const ch = item.channels || [];
+
         if (ch.length) {
             const wrap = el('span', 'card-ch-icons');
-            ch.slice(0, 4).forEach(name => wrap.appendChild(channelIcon(name)));
-            if (ch.length > 4) wrap.appendChild(el('span', 'ch-more', `+${ch.length - 4}`));
+
+            ch.slice(0, 4).forEach(name => {
+                wrap.appendChild(channelIcon(name));
+            });
+
+            if (ch.length > 4) {
+                wrap.appendChild(el('span', 'ch-more', `+${ch.length - 4}`));
+            }
+
             left.appendChild(wrap);
+        }
+
+        // Show only ONE A$ indicator when this individual post has a budget.
+        if (Number(item.budget) > 0) {
+            const budgetIndicator = el('span', 'card-budget-indicator', 'A$');
+            budgetIndicator.title = 'This post has an allocated budget';
+            left.appendChild(budgetIndicator);
         }
 
         // Caption / artwork status sits at the top right of the card.
         const chips = el('div', 'chips card-status');
-        chips.appendChild(el('b', 'chip ' + (s.hasCaption ? 'ok' : 'need'), s.hasCaption ? 'C✓' : 'C'));
-        chips.appendChild(el('b', 'chip ' + (s.hasArt ? 'ok' : 'need'), s.hasArt ? 'A✓' : 'A'));
+
+        chips.appendChild(
+            el('b', 'chip ' + (s.hasCaption ? 'ok' : 'need'),
+                s.hasCaption ? 'C✓' : 'C')
+        );
+
+        chips.appendChild(
+            el('b', 'chip ' + (s.hasArt ? 'ok' : 'need'),
+                s.hasArt ? 'A✓' : 'A')
+        );
 
         const ind = chatIndicator(item);
         if (ind) chips.prepend(ind);
@@ -663,7 +691,7 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
             let resetTimer = null;
 
             copyBtn.addEventListener('click', async (e) => {
-                e.stopPropagation();   // don't open the post
+                e.stopPropagation();
                 await copyText(item.caption);
 
                 copyBtn.innerHTML = CHECK_SVG;
@@ -671,6 +699,7 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
                 copyBtn.classList.add('copied');
 
                 clearTimeout(resetTimer);
+
                 resetTimer = setTimeout(() => {
                     copyBtn.innerHTML = COPY_SVG;
                     copyBtn.dataset.tip = 'Copy caption';
@@ -679,14 +708,17 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
             });
 
             copyBtn.addEventListener('keydown', (e) => e.stopPropagation());
+
             (compact ? chips : meta).appendChild(copyBtn);
         }
 
         card.append(chips, meta);
 
         card.addEventListener('click', () => openModal(null, item));
+
         card.addEventListener('keydown', (e) => {
             if (e.target !== card) return;
+
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 openModal(null, item);
@@ -704,12 +736,15 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
             card.addEventListener('dragend', () => {
                 draggedId = null;
                 card.classList.remove('dragging');
-                document.querySelectorAll('.drop-target').forEach(c => c.classList.remove('drop-target'));
+
+                document.querySelectorAll('.drop-target')
+                    .forEach(c => c.classList.remove('drop-target'));
             });
         }
 
         return card;
     }
+
 
     // ===== CALENDAR =====
     function renderCalendar() {
@@ -739,24 +774,7 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
             cell.dataset.date = dateStr;
 
             const top = el('div', 'day-top');
-
-            const dateGroup = el('div', 'day-date-group');
-
-            dateGroup.appendChild(
-                el('span', 'day-num', date.getDate())
-            );
-
-            const dayBudget = items
-                .filter(item => item.date === dateStr)
-                .reduce((total, item) => total + (Number(item.budget) || 0), 0);
-
-            if (dayBudget > 0) {
-                const budgetIndicator = el('span', 'day-budget-indicator', 'A$');
-                budgetIndicator.title = 'This date has an allocated budget';
-                dateGroup.appendChild(budgetIndicator);
-            }
-
-            top.appendChild(dateGroup);
+            top.appendChild(el('span', 'day-num', date.getDate()));
 
             if (canEdit) {
                 const addBtn = el('button', 'add-day');
@@ -895,6 +913,43 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
         });
     }
 
+    // ===== CLIENT GOALS (read-only: the client sets them on their own page) =====
+    function renderMonthGoals() {
+        const box = document.getElementById('monthGoals');
+        if (!box) return;   // calendar.html doesn't have the goals section yet
+
+        try {
+            const saved = (load(GOALS_KEY, {})[monthKey()] || [])
+                .map(g => String(g || '').trim())
+                .filter(Boolean);
+
+            box.innerHTML = '';
+
+            const head = el('div', 'mg-head');
+            head.append(
+                el('span', 'mg-label', 'Client goals'),
+                el('span', 'mg-sub', `${monthLabel()} · set by the client`)
+            );
+            box.appendChild(head);
+
+            if (!saved.length) {
+                box.appendChild(el('p', 'mg-empty', 'The client hasn’t set goals for this month yet.'));
+                return;
+            }
+
+            const row = el('div', 'mg-row');
+            saved.forEach((g, i) => {
+                const item = el('p', 'mg-goal');
+                item.append(el('span', 'mg-num', String(i + 1)), document.createTextNode(g));
+                row.appendChild(item);
+            });
+            box.appendChild(row);
+        } catch (err) {
+            // Goals are an extra: if anything goes wrong here, the calendar must keep working.
+            console.warn('Client goals could not be shown:', err);
+        }
+    }
+
     // ===== RENDER ALL =====
     function renderAll() {
         renderStats();
@@ -902,6 +957,7 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
         $('themeMonth').textContent = monthLabel();
         $('campaignTheme').value = settings.theme[monthKey()] || '';
         $('tagline').value = settings.tagline[monthKey()] || '';
+        renderMonthGoals();
 
         calendarView.classList.toggle('hidden', view !== 'calendar');
         listView.classList.toggle('hidden', view !== 'list');
@@ -1709,6 +1765,13 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
             }
             return;
         }
+
+        // The client edited their goals in another tab.
+        if (e.key === GOALS_KEY) {
+            renderMonthGoals();
+            return;
+        }
+
         if (e.key !== STORAGE_KEY && e.key !== APPROVAL_KEY && e.key !== SEEN_KEY) return;
 
         items = load(STORAGE_KEY, []);

@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const STORAGE_KEY = 'onepoint-content-items:' + clientId;      // the calendar (shared with the Account Manager)
     const SETTINGS_KEY = 'onepoint-content-settings:' + clientId;  // monthly theme and tagline
     const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId; // one approval per month: { "2026-12": { status, note, at, by } }
+    const GOALS_KEY = 'onepoint-content-goals:' + clientId;        // five goals per month: { "2026-12": ["goal 1", ... "goal 5"] }
     const MAX_REVISION = 500;                                      // characters allowed in a revision request
     const APPROVED_BANNER_MS = 5000;                               // how long the "You approved..." banner stays visible
 
@@ -43,6 +44,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function loadApprovals() {
         try { return JSON.parse(localStorage.getItem(APPROVAL_KEY)) || {}; }
+        catch (e) { return {}; }
+    }
+    function loadGoals() {
+        try { return JSON.parse(localStorage.getItem(GOALS_KEY)) || {}; }
         catch (e) { return {}; }
     }
     function saveApproval(mk, data) {
@@ -226,6 +231,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tab = name;
         $('viewOverview').hidden = name !== 'overview';
         $('viewCalendar').hidden = name !== 'calendar';
+        $('clBrand').hidden = name !== 'calendar';   // logo + "Content calendar" only on the calendar tab
         if (updateUrl) history.replaceState(null, '', name === 'calendar' ? '#calendar' : window.location.pathname + window.location.search);
         window.dispatchEvent(new CustomEvent('client:tab', { detail: name })); // sidebar listens to highlight the active item
         refresh();
@@ -488,6 +494,96 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         refresh();
     });
+    // ----- Goals: five tiles in a row, edited from the ⋮ menu, saved per month -----
+    let goalsEditMonth = null;   // month currently being edited (null = read-only)
+    let goalsMenuOpen = false;
+    let goalsDraft = null;       // text typed but not saved yet
+
+    const ICON_DOTS = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+
+    function renderGoals() {
+        const mk = `${viewYear}-${pad(viewMonth + 1)}`;
+        const monthLabel = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        const saved = loadGoals()[mk] || [];
+        const editing = goalsEditMonth === mk;
+
+        // keep what was typed if the menu is opened or closed while editing
+        const live = [...$('clGoals').querySelectorAll('[data-goal]')].map(t => t.value);
+        if (editing && live.length) goalsDraft = live;
+
+        const values = editing ? (goalsDraft || saved) : saved;
+        const filled = saved.filter(g => g && g.trim()).length;
+
+        let body;
+        if (editing) {
+            body = `<div class="cl-goal-row edit">${[1, 2, 3, 4, 5].map(n => `
+            <label class="cl-goal-edit">
+                <span>Goal #${n}</span>
+                <input type="text" data-goal="${n - 1}" maxlength="80" placeholder="Write goal #${n}..." value="${esc(values[n - 1] || '')}">
+            </label>`).join('')}</div>`;
+        } else {
+            const items = saved.map(g => (g || '').trim()).filter(Boolean);
+            body = items.length
+                ? `<div class="cl-goal-row">${items.map(g => `<p class="cl-goal-quote">${esc(g)}</p>`).join('')}</div>`
+                : '<p class="cl-goal-none">No goals set for this month yet. Use the ⋮ menu to add them.</p>';
+        }
+
+        $('clGoals').innerHTML = `
+        <div class="cl-goals-head">
+            <div>
+                <h2>Goals</h2>
+                <span>${esc(monthLabel)} · ${filled} of 5 set</span>
+            </div>
+            <div class="cl-goals-menu">
+                <button type="button" class="cl-dots" data-goal-menu aria-label="Goal options" aria-haspopup="true" aria-expanded="${goalsMenuOpen}">${ICON_DOTS}</button>
+                ${goalsMenuOpen ? '<div class="cl-goals-pop" role="menu"><button type="button" role="menuitem" data-goal-edit>Edit goals for this month</button></div>' : ''}
+            </div>
+        </div>
+        ${body}
+        ${editing ? `
+        <div class="cl-goals-actions">
+            <button type="button" class="cl-btn" data-goal-cancel>Cancel</button>
+            <button type="button" class="cl-btn primary" data-goal-save>Save</button>
+        </div>` : ''}`;
+    }
+
+    $('clGoals').addEventListener('click', (e) => {
+        const mk = `${viewYear}-${pad(viewMonth + 1)}`;
+
+        if (e.target.closest('[data-goal-menu]')) {
+            goalsMenuOpen = !goalsMenuOpen;
+            renderGoals();
+        } else if (e.target.closest('[data-goal-edit]')) {
+            goalsMenuOpen = false;
+            if (goalsEditMonth !== mk) {
+                const saved = loadGoals()[mk] || [];
+                goalsDraft = [0, 1, 2, 3, 4].map(i => saved[i] || '');
+                goalsEditMonth = mk;
+            }
+            renderGoals();
+            const first = $('clGoals').querySelector('[data-goal]');
+            if (first) first.focus();
+        } else if (e.target.closest('[data-goal-cancel]')) {
+            goalsEditMonth = null;
+            goalsDraft = null;
+            renderGoals();
+        } else if (e.target.closest('[data-goal-save]')) {
+            const list = [...$('clGoals').querySelectorAll('[data-goal]')].map(t => t.value.trim());
+            const all = loadGoals();
+            all[mk] = list;
+            try { localStorage.setItem(GOALS_KEY, JSON.stringify(all)); }
+            catch (err) { toast('Could not save. Browser storage is full.'); return; }
+            goalsEditMonth = null;   // Save and Cancel disappear, the ⋮ stays
+            goalsDraft = null;
+            renderGoals();
+            toast('Goals saved for this month.');
+        }
+    });
+
+    // Close the ⋮ menu when clicking elsewhere
+    document.addEventListener('click', (e) => {
+        if (goalsMenuOpen && !e.target.closest('.cl-goals-menu')) { goalsMenuOpen = false; renderGoals(); }
+    });
 
     const MAX_PILLS = 3;              // posts shown before "Show more"
     const expandedDays = new Set();   // days the client has opened
@@ -556,6 +652,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderCalendar() {
         renderApproval();
+        renderGoals();
         const items = loadItems();
         const settings = loadSettings();
         const mk = `${viewYear}-${pad(viewMonth + 1)}`;
@@ -926,7 +1023,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Update live when the Account Manager changes something in another tab
     window.addEventListener('storage', (e) => {
         if (e.key === Auth.KEY) renderClientLogo();
-        if (e.key === STORAGE_KEY || e.key === SETTINGS_KEY || e.key === APPROVAL_KEY) refresh();
+        if (e.key === STORAGE_KEY || e.key === SETTINGS_KEY || e.key === APPROVAL_KEY || e.key === GOALS_KEY) refresh();
     });
 
     // Opened from a notification (?post=ID, already removed from the address bar above),

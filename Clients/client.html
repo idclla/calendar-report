@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,8 +25,15 @@
 
     <style>
         /* The sidebar takes up real space, so the content always sits beside it (collapsed or not) */
-        .page-layout { display: flex; min-height: 100vh; }
-        #sidebar-container { flex: 0 0 auto; }
+        .page-layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        #sidebar-container {
+            flex: 0 0 auto;
+        }
+
         #sidebar-container .sidebar {
             position: sticky;
             top: 0;
@@ -34,7 +42,7 @@
         }
 
         /* Fill the space beside the sidebar, same as the PM dashboard */
-        .page-layout > .cl-main {
+        .page-layout>.cl-main {
             flex: 1;
             min-width: 0;
             width: 100%;
@@ -52,10 +60,17 @@
             gap: 10px;
             margin-bottom: 8px;
         }
-        .cl-topbar #notifMount { position: relative; display: inline-flex; }
+
+        .cl-topbar #notifMount {
+            position: relative;
+            display: inline-flex;
+        }
 
         /* Account menu (avatar + dropdown) */
-        .cl-topbar .cl-account { position: relative; }
+        .cl-topbar .cl-account {
+            position: relative;
+        }
+
         .cl-topbar .cl-account summary {
             list-style: none;
             width: 38px;
@@ -71,8 +86,15 @@
             cursor: pointer;
             user-select: none;
         }
-        .cl-topbar .cl-account summary::-webkit-details-marker { display: none; }
-        .cl-topbar .cl-account summary:hover { border-color: #dc1e2d; }
+
+        .cl-topbar .cl-account summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .cl-topbar .cl-account summary:hover {
+            border-color: #dc1e2d;
+        }
+
         .cl-topbar .cl-account-pop {
             position: absolute;
             right: 0;
@@ -85,6 +107,7 @@
             border-radius: 12px;
             box-shadow: 0 10px 30px rgba(0, 0, 0, .12);
         }
+
         .cl-topbar .cl-account-who {
             display: flex;
             flex-direction: column;
@@ -92,7 +115,12 @@
             border-bottom: 1px solid #eee;
             margin-bottom: 4px;
         }
-        .cl-topbar .cl-account-who span { font-size: 12px; color: #777; }
+
+        .cl-topbar .cl-account-who span {
+            font-size: 12px;
+            color: #777;
+        }
+
         .cl-topbar .cl-account-pop button {
             display: block;
             width: 100%;
@@ -106,11 +134,20 @@
             color: #222;
             cursor: pointer;
         }
-        .cl-topbar .cl-account-pop button:hover { background: #f5f5f5; }
-        .cl-topbar #clSignOut { color: #dc1e2d; }
+
+        .cl-topbar .cl-account-pop button:hover {
+            background: #f5f5f5;
+        }
+
+        .cl-topbar #clSignOut {
+            color: #dc1e2d;
+        }
 
         /* Social icons in the post window */
-        .cl-chips { align-items: center; }
+        .cl-chips {
+            align-items: center;
+        }
+
         .cl-social {
             display: grid;
             place-items: center;
@@ -122,125 +159,145 @@
         }
     </style>
 </head>
+
 <body class="cl-body">
 
-<div class="page-layout">
+    <div class="page-layout">
 
-    <!-- sidebar.js renders into this -->
-    <div id="sidebar-container"></div>
+        <!-- sidebar.js renders into this -->
+        <div id="sidebar-container"></div>
 
-    <main class="cl-main">
-        <div class="cl-topbar">
-            <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
-                <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-                <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-            </button>
-
-            <span id="notifMount"></span>
-
-            <details class="cl-account" id="clAccount">
-                <summary aria-label="Account menu"><span id="clInitials"></span></summary>
-                <div class="cl-account-pop">
-                    <div class="cl-account-who"><b id="clName"></b><span>Client</span></div>
-                    <button type="button" id="clPassword">Change password</button>
-                    <button type="button" id="clSignOut">Sign out</button>
-                </div>
-            </details>
-        </div>
-
-        <!-- OVERVIEW -->
-        <section id="viewOverview" aria-labelledby="clWelcome">
-            <h1 id="clWelcome">Welcome back!</h1>
-            <p class="cl-sub" id="clSub"></p>
-
-            <div class="cl-dash" id="clDash"></div>
-        </section>
-
-        <!-- CALENDAR (view only, one approval per month) -->
-        <section id="viewCalendar" hidden aria-label="Content calendar">
-            <div class="cl-cal-head">
-                <div class="cl-cal-brand">
+        <main class="cl-main">
+            <div class="cl-topbar">
+                <!-- Logo + title (shown on the calendar tab only) -->
+                <div class="cl-cal-brand" id="clBrand" hidden>
                     <div class="cl-client-logo" id="clClientLogo" aria-hidden="true"></div>
                     <div>
                         <h1>Content calendar</h1>
                         <p class="cl-sub" id="clThemeLine"></p>
                     </div>
                 </div>
+
+                <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+                    <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+                    </svg>
+                    <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="4" />
+                        <path
+                            d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                    </svg>
+                </button>
+
+                <span id="notifMount"></span>
+
+                <details class="cl-account" id="clAccount">
+                    <summary aria-label="Account menu"><span id="clInitials"></span></summary>
+                    <div class="cl-account-pop">
+                        <div class="cl-account-who"><b id="clName"></b><span>Client</span></div>
+                        <button type="button" id="clPassword">Change password</button>
+                        <button type="button" id="clSignOut">Sign out</button>
+                    </div>
+                </details>
             </div>
 
-            <div class="cl-approval" id="clApproval"></div>
+            <!-- OVERVIEW -->
+            <section id="viewOverview" aria-labelledby="clWelcome">
+                <h1 id="clWelcome">Welcome back!</h1>
+                <p class="cl-sub" id="clSub"></p>
 
-            <div class="cl-cal">
-                <div class="cl-toolbar">
-                    <div class="cl-cal-nav">
-                        <button type="button" class="cl-icon" id="clPrev" aria-label="Previous month">‹</button>
-                        <h2 id="clMonth"></h2>
-                        <button type="button" class="cl-icon" id="clNext" aria-label="Next month">›</button>
-                        <button type="button" class="cl-btn" id="clToday-btn">Today</button>
+                <div class="cl-dash" id="clDash"></div>
+            </section>
+
+            <!-- CALENDAR (view only, one approval per month) -->
+            <section id="viewCalendar" hidden aria-label="Content calendar">
+                <div class="cl-cal-head">
+                    <!-- Goal #1 to Goal #5 (filled in by client.js) -->
+                    <div class="cl-goals" id="clGoals" role="group" aria-label="Monthly goals"></div>
+                </div>
+
+                <div class="cl-approval" id="clApproval"></div>
+
+                <div class="cl-cal">
+                    <div class="cl-toolbar">
+                        <div class="cl-cal-nav">
+                            <button type="button" class="cl-icon" id="clPrev" aria-label="Previous month">‹</button>
+                            <h2 id="clMonth"></h2>
+                            <button type="button" class="cl-icon" id="clNext" aria-label="Next month">›</button>
+                            <button type="button" class="cl-btn" id="clToday-btn">Today</button>
+                        </div>
+                    </div>
+                    <div class="cl-weekdays">
+                        <div>SUN</div>
+                        <div>MON</div>
+                        <div>TUE</div>
+                        <div>WED</div>
+                        <div>THU</div>
+                        <div>FRI</div>
+                        <div>SAT</div>
+                    </div>
+                    <div class="cl-days" id="clDays"></div>
+                    <div class="cl-foot">
+                        <span>Click a post to view it</span>
+                        <div class="cl-legend">
+                            <span><i class="st-awaiting"></i> Awaiting your approval</span>
+                            <span><i class="st-working"></i> Being worked on</span>
+                            <span><i class="st-scheduled"></i> Scheduled</span>
+                            <span><i class="st-done"></i> Done</span>
+                            <span><b class="cl-tag">C✓</b> Caption</span>
+                            <span><b class="cl-tag">A✓</b> Artwork or video</span>
+                        </div>
                     </div>
                 </div>
-                <div class="cl-weekdays">
-                    <div>SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
-                </div>
-                <div class="cl-days" id="clDays"></div>
-                <div class="cl-foot">
-                    <span>Click a post to view it</span>
-                    <div class="cl-legend">
-                        <span><i class="st-awaiting"></i> Awaiting your approval</span>
-                        <span><i class="st-working"></i> Being worked on</span>
-                        <span><i class="st-scheduled"></i> Scheduled</span>
-                        <span><i class="st-done"></i> Done</span>
-                        <span><b class="cl-tag">C✓</b> Caption</span>
-                        <span><b class="cl-tag">A✓</b> Artwork or video</span>
-                    </div>
-                </div>
-            </div>
-        </section>
+            </section>
 
-    </main>
-</div>
+        </main>
+    </div>
 
-<!-- POST WINDOW (filled in by client.js) -->
-<div class="cl-backdrop" id="postModal" hidden></div>
-<div class="cl-toast" id="clToast" role="status"></div>
+    <!-- POST WINDOW (filled in by client.js) -->
+    <div class="cl-backdrop" id="postModal" hidden></div>
+    <div class="cl-toast" id="clToast" role="status"></div>
 
-<script src="../accounts.js"></script>
-<script src="../auth.js"></script>
-<script src="../notifications.js"></script>
-<script src="../sidebar.js"></script>
-<script src="client.js"></script>
+    <script src="../accounts.js"></script>
+    <script src="../auth.js"></script>
+    <script src="../notifications.js"></script>
+    <script src="../sidebar.js"></script>
+    <script src="client.js"></script>
 
-<!-- Swap the platform text pills for icons each time the post window is drawn -->
-<script>
-(() => {
-    const SOCIAL = {
-        facebook:  ['fa-facebook-f', '#1877f2'],
-        instagram: ['fa-instagram', 'linear-gradient(45deg,#f9a825,#e91e63,#7b1fa2)'],
-        linkedin:  ['fa-linkedin-in', '#0a66c2'],
-        tiktok:    ['fa-tiktok', '#000'],
-        twitter:   ['fa-x-twitter', '#111'],
-        youtube:   ['fa-youtube', '#ff0000']
-    };
-    const modal = document.getElementById('postModal');
+    <!-- Swap the platform text pills for icons each time the post window is drawn -->
+    <script>
+        (() => {
+            const SOCIAL = {
+                facebook: ['fa-facebook-f', '#1877f2'],
+                instagram: ['fa-instagram', 'linear-gradient(45deg,#f9a825,#e91e63,#7b1fa2)'],
+                linkedin: ['fa-linkedin-in', '#0a66c2'],
+                tiktok: ['fa-tiktok', '#000'],
+                twitter: ['fa-x-twitter', '#111'],
+                youtube: ['fa-youtube', '#ff0000']
+            };
+            const modal = document.getElementById('postModal');
 
-    new MutationObserver(() => {
-        modal.querySelectorAll('.cl-chips .cl-chip').forEach(chip => {
-            const name = chip.textContent.trim();
-            const key = Object.keys(SOCIAL).find(k => name.toLowerCase().includes(k));
-            if (!key) return; // other platforms stay as text
+            new MutationObserver(() => {
+                modal.querySelectorAll('.cl-chips .cl-chip').forEach(chip => {
+                    const name = chip.textContent.trim();
+                    const key = Object.keys(SOCIAL).find(k => name.toLowerCase().includes(k));
+                    if (!key) return; // other platforms stay as text
 
-            const [icon, colour] = SOCIAL[key];
-            const badge = document.createElement('span');
-            badge.className = 'cl-social';
-            badge.style.background = colour;
-            badge.title = name;
-            badge.setAttribute('role', 'img');
-            badge.setAttribute('aria-label', name);
-            badge.innerHTML = `<i class="fa-brands ${icon}" aria-hidden="true"></i>`;
-            chip.replaceWith(badge);
-        });
-    }).observe(modal, { childList: true });
-})();
-</script>
+                    const [icon, colour] = SOCIAL[key];
+                    const badge = document.createElement('span');
+                    badge.className = 'cl-social';
+                    badge.style.background = colour;
+                    badge.title = name;
+                    badge.setAttribute('role', 'img');
+                    badge.setAttribute('aria-label', name);
+                    badge.innerHTML = `<i class="fa-brands ${icon}" aria-hidden="true"></i>`;
+                    chip.replaceWith(badge);
+                });
+            }).observe(modal, { childList: true });
+        })();
+    </script>
 </body>
+
 </html>
