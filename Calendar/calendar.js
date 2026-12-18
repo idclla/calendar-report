@@ -1,23 +1,79 @@
+/* calendar.js */
+
+// ===== ERROR BANNER =====
+// If anything breaks, the reason is shown at the bottom of the page
+// instead of the calendar silently going blank.
+(function installErrorBanner() {
+    function show(msg) {
+        let box = document.getElementById('calErrorBanner');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'calErrorBanner';
+            box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;padding:12px 16px;' +
+                'border-radius:10px;background:#a8161f;color:#fff;font:600 12px/1.5 sans-serif;' +
+                'box-shadow:0 8px 24px rgba(0,0,0,.3);white-space:pre-wrap;word-break:break-word';
+            box.addEventListener('click', () => box.remove());
+            (document.body || document.documentElement).appendChild(box);
+        }
+        box.textContent = 'Calendar error (click to dismiss):\n' + msg;
+    }
+
+    window.__calError = show;
+
+    window.addEventListener('error', (e) => {
+        if (e.target && e.target !== window && e.target.tagName === 'SCRIPT') {
+            show('Could not load script: ' + (e.target.getAttribute('src') || ''));
+            return;
+        }
+
+        // "Script error." with no file is the browser hiding an error from a script on another site
+        // (the icon library or the optional chat widget). It says nothing useful, so only log it.
+        if (e.message === 'Script error.' && !e.filename) {
+            console.warn('A script from another site reported an error (details hidden by the browser).');
+            return;
+        }
+
+        const file = String(e.filename || '').split('/').pop();
+        show(`${e.message}${file ? ` (${file}:${e.lineno})` : ''}`);
+    }, true);
+
+    window.addEventListener('unhandledrejection', (e) => {
+        show(String((e.reason && e.reason.message) || e.reason || 'Unknown error'));
+    });
+})();
+
+// Load the AI Chat widget (works in light mode only).
+// If it is missing or fails, the calendar still works.
+import('./ai-chat.js')
+    .then((mod) => { if (mod && mod.AIWidget) new mod.AIWidget(); })
+    .catch((err) => console.warn('AI chat widget unavailable:', err));
+
 document.addEventListener('DOMContentLoaded', () => {
-    const $ = (id) => document.getElementById(id);
+    // A missing element never crashes the page: it gets a harmless stand-in.
+    const $ = (id) => {
+        const found = document.getElementById(id);
+        if (found) return found;
+        console.warn(`calendar.html is missing #${id}`);
+        return document.createElement('select');
+    };
 
     // ===== WHO IS HERE, AND WHOSE CALENDAR IS THIS =====
     const LOGIN_URL = '../login/login.html';
     const DASHBOARD_URL = '../Dashboard/dashboard.html';
-    const ROLE_LABEL = { pm: 'Project manager', exec: 'Executive', client: 'Client' };
+    const ROLE_LABEL = { pm: 'Account Manager', exec: 'Executive', client: 'Client' };
 
     if (typeof Auth === 'undefined') {
         document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif">auth.js is not loaded. Add ../accounts.js and ../auth.js to calendar.html.</p>';
         return;
     }
-    // Clients have their own page (Client/client.html). This page is for project managers and executives.
+    // Clients have their own page (Client/client.html). This page is for Account Managers and executives.
     const me = Auth.requireRole(['pm', 'exec'], LOGIN_URL);
     if (!me) return;
 
     // PMs and executives choose a client's calendar with ?client=ID.
     const params = new URLSearchParams(window.location.search);
     const clientId = Number(params.get('client'));
-    const client = Auth.load().clients.find(c => c.id === clientId);
+    let client = Auth.load().clients.find(c => c.id === clientId);
     // PMs can only open their own clients' calendars.
     if (!client || (me.role === 'pm' && client.pmId !== me.id)) {
         window.location.replace(DASHBOARD_URL);
@@ -33,6 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const STORAGE_KEY = 'onepoint-content-items:' + clientId;
     const SETTINGS_KEY = 'onepoint-content-settings:' + clientId;
     const APPROVAL_KEY = 'onepoint-content-approvals:' + clientId;
+    const GOALS_KEY = 'onepoint-content-goals:' + clientId;   // goals the client sets on their portal
 
     const DEFAULT_CHANNELS = [
         'Facebook', 'Instagram', 'LinkedIn', 'Threads', 'TikTok', 'YouTube',
@@ -55,12 +112,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const fCategory = $('fCategory');
     const fGoal = $('fGoal');
     const fCaption = $('fCaption');
-    const fBudget = $('fBudget');
-    const fVideo = $('fVideo');
+    const fCta = $('fCta');
     const fBudgetCur = $('fBudgetCur');
     const fArtwork = $('fArtwork');
     const channelList = $('channelList');
     const channelCount = $('channelCount');
+    const hashtagList = $('hashtagList');
+    const hashtagCount = $('hashtagCount');
 
     const artImg = $('artImg');
     const artEmpty = $('artEmpty');
@@ -81,19 +139,24 @@ document.addEventListener('DOMContentLoaded', () => {
     let editingId = null;
     let draftArtwork = null;
     let draftChannels = new Set();
+    let draftHashtags = new Set();
+    let draftBudgets = {};   // { "Facebook": 100, "Instagram": 50 }
     let draggedId = null;
     const expandedDays = new Set();
 
     let items = load(STORAGE_KEY, []);
-    let settings = load(SETTINGS_KEY, { theme: {}, tagline: {}, customChannels: [] });
+    let settings = load(SETTINGS_KEY, { theme: {}, tagline: {}, customChannels: [], customHashtags: [] });
     if (!Array.isArray(settings.customChannels)) settings.customChannels = [];
+    if (!Array.isArray(settings.customHashtags)) settings.customHashtags = [];
+    if (!Array.isArray(settings.hiddenChannels)) settings.hiddenChannels = [];
+    if (!Array.isArray(settings.hiddenHashtags)) settings.hiddenHashtags = [];
     settings.theme = settings.theme || {};
     settings.tagline = settings.tagline || {};
     settings.budget = settings.budget || {};
     settings.notes = settings.notes || {};
     settings.approval = settings.approval || {};
     settings.open = settings.open || {};
-    settings.currency = settings.currency || 'AUD';
+    if (!settings.currency || settings.currency === 'AUD') settings.currency = 'A$';
 
     function goals() {
         return Array.isArray(settings.goals) && settings.goals.length ? settings.goals : DEFAULT_GOALS;
@@ -130,6 +193,43 @@ document.addEventListener('DOMContentLoaded', () => {
         const used = items.flatMap(i => i.channels || []);
         return [...new Set([...DEFAULT_CHANNELS, ...settings.customChannels, ...used])];
     }
+    function allHashtags() {
+        const used = items.flatMap(i => Array.isArray(i.hashtags) ? i.hashtags : []);
+        return [...new Set([...settings.customHashtags, ...used])];
+    }
+    // What the pickers in the content form show: everything except removed items.
+    // Anything already selected on the post being edited is always kept visible.
+    function pickerChannels() {
+        const hidden = new Set(settings.hiddenChannels.map(c => c.toLowerCase()));
+        const list = allChannels().filter(c => !hidden.has(c.toLowerCase()));
+        draftChannels.forEach(c => { if (!list.includes(c)) list.push(c); });
+        return list;
+    }
+    function pickerHashtags() {
+        const hidden = new Set(settings.hiddenHashtags.map(h => h.toLowerCase()));
+        const list = allHashtags().filter(h => !hidden.has(h.toLowerCase()));
+        draftHashtags.forEach(h => { if (!list.includes(h)) list.push(h); });
+        return list;
+    }
+    function saveSettingsOnly() {
+        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { }
+    }
+    function removeChannel(name) {
+        const low = name.toLowerCase();
+        settings.customChannels = settings.customChannels.filter(c => c.toLowerCase() !== low);
+        if (!settings.hiddenChannels.some(c => c.toLowerCase() === low)) settings.hiddenChannels.push(name);
+        draftChannels.delete(name);
+        saveSettingsOnly();
+    }
+    function removeHashtag(tag) {
+        const low = tag.toLowerCase();
+        settings.customHashtags = settings.customHashtags.filter(h => h.toLowerCase() !== low);
+        if (!settings.hiddenHashtags.some(h => h.toLowerCase() === low)) settings.hiddenHashtags.push(tag);
+        if (draftHashtags.has(tag)) syncCaptionHashtag(tag, false);
+        draftHashtags.delete(tag);
+        saveSettingsOnly();
+    }
+
     function status(item) {
         const hasCaption = !!(item.caption && item.caption.trim());
         const hasArt = !!(item.artwork || item.videoUrl);
@@ -161,7 +261,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function refreshIcons() {
-        if (window.lucide) window.lucide.createIcons();
+        try {
+            if (window.lucide) window.lucide.createIcons();
+        } catch (e) {
+            console.warn('Icons could not be drawn:', e);
+        }
     }
 
     function el(tag, className, text) {
@@ -174,17 +278,24 @@ document.addEventListener('DOMContentLoaded', () => {
     // ===== CHANNEL ICONS + COPY CAPTION =====
     const S = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 
+    const F = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">';
+
     const CHANNEL_ICONS = {
-        facebook: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>',
-        instagram: S + '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
-        linkedin: S + '<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>',
-        youtube: S + '<path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3z"/></svg>',
-        tiktok: S + '<path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"/></svg>',
-        threads: S + '<path d="M12 21c-5 0-8-3-8-9s3-9 8-9 7.5 3 7.8 6.5"/><path d="M17.5 12.5c-.4-2.6-2.2-4-5.2-4-3 0-5 1.9-5 5.5s2 5.5 5 5.5c2.6 0 4.2-1.2 4.2-3 0-2.2-2.3-2.8-4.2-2.8"/></svg>',
-        x: S + '<path d="M4 4l11.7 16H20L8.3 4z"/><path d="M4 20l6.8-6.8M13.2 10.8L20 4"/></svg>'
+        facebook: F + '<path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>',
+        instagram: F + '<path fill-rule="evenodd" d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm5 5.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6zm0 2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zm5.4-3.6a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></svg>',
+        linkedin: F + '<path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>',
+        youtube: F + '<path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>',
+        tiktok: F + '<path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
+        threads: F + '<path d="M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.783 3.631 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.964-.065-1.19.408-2.285 1.33-3.082.88-.76 2.119-1.207 3.583-1.291a13.853 13.853 0 0 1 3.02.142c-.126-.742-.375-1.332-.75-1.757-.513-.586-1.308-.883-2.359-.89h-.029c-.844 0-1.992.232-2.721 1.32L7.734 7.847c.98-1.454 2.568-2.256 4.478-2.256h.044c3.194.02 5.097 1.975 5.287 5.388.108.046.216.094.321.142 1.49.7 2.58 1.761 3.154 3.07.797 1.82.871 4.79-1.548 7.158-1.85 1.81-4.094 2.628-7.277 2.65Zm1.003-11.69c-.242 0-.487.007-.739.021-1.836.103-2.98.946-2.916 2.143.067 1.256 1.452 1.839 2.784 1.767 1.224-.065 2.818-.543 3.086-3.71a10.5 10.5 0 0 0-2.215-.221z"/></svg>',
+        x: F + '<path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg>'
     };
 
-    const CHANNEL_KEYS = { 'x (twitter)': 'x', 'twitter': 'x' };
+    // Aliases so common short names and variants find the right icon.
+    const CHANNEL_KEYS = {
+        'x (twitter)': 'x', 'twitter': 'x', 'x': 'x',
+        'fb': 'facebook', 'ig': 'instagram', 'insta': 'instagram',
+        'yt': 'youtube', 'linked in': 'linkedin', 'tik tok': 'tiktok'
+    };
 
     const CHANNEL_COLORS = {
         facebook: '#1877F2',
@@ -216,23 +327,34 @@ document.addEventListener('DOMContentLoaded', () => {
 .card-copy.copied{color:#1a8f3c}
 .card-copy::after{content:attr(data-tip);position:absolute;right:100%;top:50%;transform:translateY(-50%);margin-right:6px;padding:3px 7px;border-radius:4px;background:#222;color:#fff;font:500 11px/1.2 sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s;z-index:5}
 .card-copy:hover::after,.card-copy:focus-visible::after,.card-copy.copied::after{opacity:1}
-.card-copy.copied::after{background:#1a8f3c}`;
+.card-copy.copied::after{background:#1a8f3c}
+.channel-chip .chip-x{display:inline-block;margin-left:8px;font-size:15px;line-height:1;opacity:.5;cursor:pointer;border-radius:50%}
+.channel-chip .chip-x:hover,.channel-chip .chip-x:focus-visible{opacity:1;color:#d4202c;outline:none}
+html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .channel-chip .chip-x:focus-visible{color:#FF7180}`;
         document.head.appendChild(s);
     })();
 
+    // "Facebook Page", "Instagram Reels", "YouTube Shorts" etc. resolve to the real icon.
+    function resolveChannelKey(name) {
+        const lower = String(name).trim().toLowerCase();
+        if (CHANNEL_KEYS[lower]) return CHANNEL_KEYS[lower];
+        if (CHANNEL_ICONS[lower]) return lower;
+        return Object.keys(CHANNEL_ICONS).find(k => k.length >= 4 && lower.includes(k)) || null;
+    }
+
     function channelIcon(name) {
-        const lower = String(name).toLowerCase();
-        const key = CHANNEL_KEYS[lower] || lower;
+        const key = resolveChannelKey(name);
         const span = el('span', 'ch-icon');
 
         span.title = name;
         span.setAttribute('aria-label', name);
 
-        if (CHANNEL_ICONS[key]) {
+        if (key) {
             span.innerHTML = CHANNEL_ICONS[key];
             span.style.color = CHANNEL_COLORS[key];
+            span.dataset.brand = key;
         } else {
-            // Custom channels get a small letter badge.
+            // Unknown channel: show its initial.
             span.classList.add('letter');
             span.textContent = name.trim().charAt(0).toUpperCase();
         }
@@ -299,16 +421,32 @@ document.addEventListener('DOMContentLoaded', () => {
         return isFinite(n) && n > 0 ? n : 0;
     }
 
-    function syncBudgetCurrency() {
-        fBudgetCur.textContent = settings.currency;
+    function normalizePostCurrency(c) {
+        return c === '₱' || c === 'PHP' ? '₱' : 'A$';
     }
 
-    fVideo.addEventListener('input', () => fVideo.classList.remove('invalid'));
-    fBudget.addEventListener('focus', (e) => e.target.select());
-    fBudget.addEventListener('blur', () => {
-        const n = parseBudget(fBudget.value);
-        fBudget.value = n ? money(n) : '';
-    });
+    function postCurrencyOf(item, fallbackCur) {
+        const c = item && item.budgetCurrency;
+        if (!c) return fallbackCur;
+        return c === 'AUD' ? 'A$' : c;
+    }
+
+    function allocatedSummary(posts, fallbackCur) {
+        const totals = new Map();
+        posts.forEach(i => {
+            const amt = Number(i.budget) || 0;
+            if (!amt) return;
+            const c = postCurrencyOf(i, fallbackCur);
+            totals.set(c, (totals.get(c) || 0) + amt);
+        });
+        return [...totals.entries()].map(([c, amt]) => `${c}${money(amt)}`).join(' + ');
+    }
+
+    function syncBudgetCurrency(item) {
+        fBudgetCur.value = item && item.budgetCurrency ? normalizePostCurrency(item.budgetCurrency) : 'A$';
+    }
+
+    fCta.addEventListener('input', () => fCta.classList.remove('invalid'));
 
     // ===== NOTIFICATIONS =====
     function tell(roles, title, message, dedupe, month, postId) {
@@ -327,7 +465,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ===== PAGE CHROME: HEADING AND ACCOUNT MENU =====
     const eyebrow = document.querySelector('.cal-header .eyebrow');
-    if (eyebrow) eyebrow.textContent = `CONTENT PLANNER · ${client.name.toUpperCase()}`;
+    const clientLogo = document.getElementById('calClientLogo');
+
+    function renderClientHeader() {
+        if (eyebrow) eyebrow.textContent = `CONTENT PLANNER · ${client.name.toUpperCase()}`;
+        if (!clientLogo) return;
+
+        clientLogo.innerHTML = '';
+        if (client.logo) {
+            clientLogo.classList.add('has-logo');
+            clientLogo.setAttribute('aria-hidden', 'false');
+            const img = document.createElement('img');
+            img.src = client.logo;
+            img.alt = `${client.name} logo`;
+            clientLogo.appendChild(img);
+        } else {
+            clientLogo.classList.remove('has-logo');
+            clientLogo.setAttribute('aria-hidden', 'true');
+            clientLogo.textContent = (client.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+        }
+    }
+
+    renderClientHeader();
 
     $('calInitials').textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
     $('calName').textContent = me.name;
@@ -418,7 +577,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const q = filterSearch.value.trim().toLowerCase();
 
         if (q) {
-            const hay = `${item.title} ${item.caption} ${(item.channels || []).join(' ')}`.toLowerCase();
+            const hay = `${item.title} ${item.caption} ${(item.channels || []).join(' ')} ${(item.hashtags || []).join(' ')}`.toLowerCase();
             if (!hay.includes(q)) return false;
         }
 
@@ -456,6 +615,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('statArtworks').textContent = month.filter(i => !status(i).hasArt).length;
     }
 
+
     // ===== CONTENT CARD =====
     function buildCard(item, compact = false) {
         const s = status(item);
@@ -471,24 +631,57 @@ document.addEventListener('DOMContentLoaded', () => {
 
         card.appendChild(el('span', 'card-title', item.title || 'Untitled content'));
 
+        // Display caption preview inside the calendar card.
+        if (item.caption && item.caption.trim() && !compact) {
+            const caption = el('span', 'card-caption', item.caption.trim());
+            caption.title = item.caption.trim();
+            card.appendChild(caption);
+        }
+
         const meta = el('div', 'card-meta');
         const left = el('div');
         left.style.minWidth = '0';
+
+        // Display post time.
         left.appendChild(el('span', 'card-time', formatTime(item.time)));
 
-        // Channel icons (up to 4, then +N). Hover shows the channel name.
+        // Restore selected social media channel icons.
+        // Show up to 4 icons, then +N for additional channels.
         const ch = item.channels || [];
+
         if (ch.length) {
             const wrap = el('span', 'card-ch-icons');
-            ch.slice(0, 4).forEach(name => wrap.appendChild(channelIcon(name)));
-            if (ch.length > 4) wrap.appendChild(el('span', 'ch-more', `+${ch.length - 4}`));
+
+            ch.slice(0, 4).forEach(name => {
+                wrap.appendChild(channelIcon(name));
+            });
+
+            if (ch.length > 4) {
+                wrap.appendChild(el('span', 'ch-more', `+${ch.length - 4}`));
+            }
+
             left.appendChild(wrap);
+        }
+
+        // Show only ONE A$ indicator when this individual post has a budget.
+        if (Number(item.budget) > 0) {
+            const budgetIndicator = el('span', 'card-budget-indicator', 'A$');
+            budgetIndicator.title = 'This post has an allocated budget';
+            left.appendChild(budgetIndicator);
         }
 
         // Caption / artwork status sits at the top right of the card.
         const chips = el('div', 'chips card-status');
-        chips.appendChild(el('b', 'chip ' + (s.hasCaption ? 'ok' : 'need'), s.hasCaption ? 'C✓' : 'C'));
-        chips.appendChild(el('b', 'chip ' + (s.hasArt ? 'ok' : 'need'), s.hasArt ? 'A✓' : 'A'));
+
+        chips.appendChild(
+            el('b', 'chip ' + (s.hasCaption ? 'ok' : 'need'),
+                s.hasCaption ? 'C✓' : 'C')
+        );
+
+        chips.appendChild(
+            el('b', 'chip ' + (s.hasArt ? 'ok' : 'need'),
+                s.hasArt ? 'A✓' : 'A')
+        );
 
         const ind = chatIndicator(item);
         if (ind) chips.prepend(ind);
@@ -506,7 +699,7 @@ document.addEventListener('DOMContentLoaded', () => {
             let resetTimer = null;
 
             copyBtn.addEventListener('click', async (e) => {
-                e.stopPropagation();   // don't open the post
+                e.stopPropagation();
                 await copyText(item.caption);
 
                 copyBtn.innerHTML = CHECK_SVG;
@@ -514,6 +707,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 copyBtn.classList.add('copied');
 
                 clearTimeout(resetTimer);
+
                 resetTimer = setTimeout(() => {
                     copyBtn.innerHTML = COPY_SVG;
                     copyBtn.dataset.tip = 'Copy caption';
@@ -522,14 +716,17 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             copyBtn.addEventListener('keydown', (e) => e.stopPropagation());
-            meta.appendChild(copyBtn);
+
+            (compact ? chips : meta).appendChild(copyBtn);
         }
 
         card.append(chips, meta);
 
         card.addEventListener('click', () => openModal(null, item));
+
         card.addEventListener('keydown', (e) => {
             if (e.target !== card) return;
+
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 openModal(null, item);
@@ -547,30 +744,36 @@ document.addEventListener('DOMContentLoaded', () => {
             card.addEventListener('dragend', () => {
                 draggedId = null;
                 card.classList.remove('dragging');
-                document.querySelectorAll('.drop-target').forEach(c => c.classList.remove('drop-target'));
+
+                document.querySelectorAll('.drop-target')
+                    .forEach(c => c.classList.remove('drop-target'));
             });
         }
 
         return card;
     }
 
+
     // ===== CALENDAR =====
-    function renderCalendar() {
-        calendarDays.innerHTML = '';
-
-        const firstDay = new Date(viewYear, viewMonth, 1).getDay();
-        const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    // Draws the cells of ONE month into a container.
+    // stacked = true is used by the 3-month campaign view.
+    function buildMonthCells(year, month, container, visible, todayStr, stacked) {
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
         const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
-        const todayStr = toDateStr(today);
-        const visible = items.filter(matches);
-
-        monthYear.textContent = monthLabel();
 
         for (let i = 0; i < totalCells; i++) {
-            const date = new Date(viewYear, viewMonth, i - firstDay + 1);
+            const date = new Date(year, month, i - firstDay + 1);
             const dateStr = toDateStr(date);
-            const inMonth = date.getMonth() === viewMonth;
+            const inMonth = date.getMonth() === month;
             const dow = date.getDay();
+
+            // In the stacked view, days from other months stay empty
+            // so no post is shown twice.
+            if (stacked && !inMonth) {
+                container.appendChild(el('div', 'day-cell muted'));
+                continue;
+            }
 
             const cell = el('div', 'day-cell');
 
@@ -600,14 +803,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 
             const MAX_SHOWN = 3;
-            const multi = dayItems.length > 1;
             const collapsed = dayItems.length > MAX_SHOWN && !expandedDays.has(dateStr);
-            const shown = collapsed ? dayItems.slice(0, MAX_SHOWN - 1) : dayItems;
+            const shown = collapsed ? dayItems.slice(0, MAX_SHOWN) : dayItems;
+            const compactDay = dayItems.length >= 4 && !expandedDays.has(dateStr);
 
-            shown.forEach(it => events.appendChild(buildCard(it, multi)));
+            shown.forEach(it => {
+                events.appendChild(buildCard(it, compactDay));
+            });
 
             if (collapsed) {
-                const more = el('button', 'more-btn', `+${dayItems.length - shown.length} more`);
+                const more = el('button', 'more-btn', `Show ${dayItems.length - shown.length} more`);
                 more.type = 'button';
 
                 more.addEventListener('click', (e) => {
@@ -632,7 +837,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
             cell.append(top, events);
 
-            // Drop target: only people who can edit can move content.
             if (canEdit) {
                 cell.addEventListener('dragover', (e) => {
                     if (!draggedId) return;
@@ -665,7 +869,40 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             }
 
-            calendarDays.appendChild(cell);
+            container.appendChild(cell);
+        }
+    }
+
+    function renderCalendar() {
+        calendarDays.innerHTML = '';
+
+        const todayStr = toDateStr(today);
+        const visible = items.filter(matches);
+        const start = campaignStart();
+        const stacked = campaignMode && !!start;
+
+        calendarDays.classList.toggle('campaign-stack', stacked);
+
+        if (stacked) {
+            const [sy, sm] = start.split('-').map(Number);
+            monthYear.textContent = campaignRangeLabel(start);
+
+            for (let i = 0; i < 3; i++) {
+                const d = new Date(sy, sm - 1 + i, 1);
+                const block = el('section', 'cm-block');
+
+                block.appendChild(el('h3', 'cm-head',
+                    `${d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} · Month ${i + 1} of 3`));
+
+                const grid = el('div', 'cm-grid');
+                buildMonthCells(d.getFullYear(), d.getMonth(), grid, visible, todayStr, true);
+
+                block.appendChild(grid);
+                calendarDays.appendChild(block);
+            }
+        } else {
+            monthYear.textContent = monthLabel();
+            buildMonthCells(viewYear, viewMonth, calendarDays, visible, todayStr, false);
         }
 
         refreshIcons();
@@ -716,6 +953,43 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // ===== CLIENT GOALS (read-only: the client sets them on their own page) =====
+    function renderMonthGoals() {
+        const box = document.getElementById('monthGoals');
+        if (!box) return;   // calendar.html doesn't have the goals section yet
+
+        try {
+            const saved = (load(GOALS_KEY, {})[monthKey()] || [])
+                .map(g => String(g || '').trim())
+                .filter(Boolean);
+
+            box.innerHTML = '';
+
+            const head = el('div', 'mg-head');
+            head.append(
+                el('span', 'mg-label', 'Client goals'),
+                el('span', 'mg-sub', `${monthLabel()} · set by the client`)
+            );
+            box.appendChild(head);
+
+            if (!saved.length) {
+                box.appendChild(el('p', 'mg-empty', 'The client hasn’t set goals for this month yet.'));
+                return;
+            }
+
+            const row = el('div', 'mg-row');
+            saved.forEach((g, i) => {
+                const item = el('p', 'mg-goal');
+                item.append(el('span', 'mg-num', String(i + 1)), document.createTextNode(g));
+                row.appendChild(item);
+            });
+            box.appendChild(row);
+        } catch (err) {
+            // Goals are an extra: if anything goes wrong here, the calendar must keep working.
+            console.warn('Client goals could not be shown:', err);
+        }
+    }
+
     // ===== RENDER ALL =====
     function renderAll() {
         renderStats();
@@ -723,6 +997,8 @@ document.addEventListener('DOMContentLoaded', () => {
         $('themeMonth').textContent = monthLabel();
         $('campaignTheme').value = settings.theme[monthKey()] || '';
         $('tagline').value = settings.tagline[monthKey()] || '';
+        renderMonthGoals();
+        renderCampaignStrip();
 
         calendarView.classList.toggle('hidden', view !== 'calendar');
         listView.classList.toggle('hidden', view !== 'list');
@@ -732,16 +1008,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
         fillFilters();
         renderOverview();
-        renderFeedback();
 
-        if (window.ReviewBar) {
-            ReviewBar.render($('reviewBar'), {
-                clientId,
-                month: monthKey(),
-                items,
-                me,
-                onChange: renderAll
-            });
+        // The review bar comes from another file. If it fails, the calendar still shows.
+        try {
+            if (window.ReviewBar) {
+                ReviewBar.render($('reviewBar'), {
+                    clientId,
+                    month: monthKey(),
+                    items,
+                    me,
+                    onChange: renderAll
+                });
+            }
+        } catch (err) {
+            console.error('Review bar failed:', err);
         }
 
         refreshIcons();
@@ -749,6 +1029,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ===== NAVIGATION =====
     $('prevMonth').addEventListener('click', () => {
+        campaignMode = false;
         viewMonth--;
 
         if (viewMonth < 0) {
@@ -760,6 +1041,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     $('nextMonth').addEventListener('click', () => {
+        campaignMode = false;
         viewMonth++;
 
         if (viewMonth > 11) {
@@ -771,10 +1053,360 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     $('todayBtn').addEventListener('click', () => {
+        campaignMode = false;
         viewYear = today.getFullYear();
         viewMonth = today.getMonth();
+
+        // Switch to List view's month, or Calendar view's grid, then find today's cell.
         renderAll();
+
+        const cell = document.querySelector('.day-cell.today');
+        if (!cell) return;   // List view has no day cells
+
+        cell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        cell.classList.remove('today-flash');
+        void cell.offsetWidth;   // restart the animation if clicked again
+        cell.classList.add('today-flash');
+        setTimeout(() => cell.classList.remove('today-flash'), 1600);
     });
+
+    // ===== MONTH PICKER =====
+    // Click the month title to open a small popup, choose a year and a month, and jump straight to it.
+    const monthPicker = $('monthPicker');
+    const monthBtn = $('monthYearBtn');
+    const monthPop = $('monthPop');
+    let pickerYear = viewYear;
+
+    // A small dot marks months that already have content
+    function monthHasContent(year, m) {
+        const prefix = `${year}-${pad(m + 1)}`;
+        return items.some(i => (i.date || '').startsWith(prefix));
+    }
+
+    function renderMonthPicker() {
+        monthPop.innerHTML = '';
+
+        // year row: ‹  2026  ›
+        const head = el('div', 'mp-head');
+
+        const prevYear = el('button', 'mp-nav');
+        prevYear.type = 'button';
+        prevYear.setAttribute('aria-label', 'Previous year');
+        prevYear.innerHTML = '<i data-lucide="chevron-left"></i>';
+        prevYear.addEventListener('click', () => {
+            pickerYear--;
+            renderMonthPicker();
+        });
+
+        const nextYear = el('button', 'mp-nav');
+        nextYear.type = 'button';
+        nextYear.setAttribute('aria-label', 'Next year');
+        nextYear.innerHTML = '<i data-lucide="chevron-right"></i>';
+        nextYear.addEventListener('click', () => {
+            pickerYear++;
+            renderMonthPicker();
+        });
+
+        head.append(prevYear, el('span', 'mp-year', String(pickerYear)), nextYear);
+        monthPop.appendChild(head);
+
+        // 12 months
+        const grid = el('div', 'mp-grid');
+
+        for (let m = 0; m < 12; m++) {
+            const name = new Date(2000, m, 1).toLocaleDateString('en-US', { month: 'short' });
+            const full = new Date(pickerYear, m, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+            const isSelected = pickerYear === viewYear && m === viewMonth;
+            const isCurrent = pickerYear === today.getFullYear() && m === today.getMonth();
+
+            const btn = el('button',
+                'mp-month' +
+                (isSelected ? ' selected' : '') +
+                (isCurrent ? ' current' : '') +
+                (monthHasContent(pickerYear, m) ? ' has' : ''),
+                name
+            );
+
+            btn.type = 'button';
+            btn.setAttribute('aria-label', full);
+            if (isSelected) btn.setAttribute('aria-current', 'true');
+
+            btn.addEventListener('click', () => {
+                campaignMode = false;
+                viewYear = pickerYear;
+                viewMonth = m;
+                closeMonthPicker(true);
+                renderAll();
+            });
+
+            grid.appendChild(btn);
+        }
+
+        monthPop.appendChild(grid);
+        refreshIcons();
+    }
+
+    function openMonthPicker() {
+        pickerYear = viewYear;
+        renderMonthPicker();
+
+        monthPop.classList.remove('hidden');
+        monthBtn.setAttribute('aria-expanded', 'true');
+
+        // focus the month being viewed so the keyboard works right away
+        const selected = monthPop.querySelector('.mp-month.selected') || monthPop.querySelector('.mp-month');
+        if (selected) selected.focus();
+    }
+
+    function closeMonthPicker(returnFocus) {
+        if (monthPop.classList.contains('hidden')) return;
+
+        monthPop.classList.add('hidden');
+        monthBtn.setAttribute('aria-expanded', 'false');
+
+        if (returnFocus) monthBtn.focus();
+    }
+
+    monthBtn.addEventListener('click', () => {
+        if (monthPop.classList.contains('hidden')) openMonthPicker();
+        else closeMonthPicker(false);
+    });
+
+    // click anywhere else closes it
+    document.addEventListener('pointerdown', (e) => {
+        if (!monthPop.classList.contains('hidden') && !monthPicker.contains(e.target)) {
+            closeMonthPicker(false);
+        }
+    });
+
+    // Escape closes it and puts focus back on the title
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !monthPop.classList.contains('hidden')) {
+            closeMonthPicker(true);
+        }
+    });
+
+    // ===== 3 MONTH CAMPAIGN =====
+    const campaignBtn = $('campaignBtn');
+    const campaignStrip = $('campaignStrip');
+    let campaignMode = !!campaignStart();   // true = show all 3 months stacked
+
+    function campaignStart() {
+        const s = settings.campaign && settings.campaign.start;
+        return /^\d{4}-\d{2}$/.test(s || '') ? s : null;
+    }
+
+    // 0, 1 or 2 when (y, m) is inside the campaign. m is 0 to 11.
+    function campaignIndex(startKey, y, m) {
+        const [sy, sm] = startKey.split('-').map(Number);
+        return (y * 12 + m) - (sy * 12 + sm - 1);
+    }
+
+    function campaignRangeLabel(startKey) {
+        const [sy, sm] = startKey.split('-').map(Number);
+        const first = new Date(sy, sm - 1, 1);
+        const last = new Date(sy, sm + 1, 1);
+        const a = first.toLocaleDateString('en-US', { month: 'short' });
+        const b = last.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        return first.getFullYear() === last.getFullYear()
+            ? `${a} – ${b}`
+            : `${a} ${first.getFullYear()} – ${b}`;
+    }
+
+    function setCampaign(startKey) {
+        if (startKey) settings.campaign = { start: startKey };
+        else delete settings.campaign;
+        campaignMode = !!startKey;   // picking a month shows all 3 months
+        saveSettingsOnly();
+    }
+
+    function renderCampaignStrip() {
+        const start = campaignStart();
+
+        campaignStrip.innerHTML = '';
+        campaignStrip.classList.toggle('hidden', !start);
+        campaignBtn.classList.toggle('active', !!start);
+        if (!start) return;
+
+        const idx = campaignIndex(start, viewYear, viewMonth);
+        const inside = idx >= 0 && idx < 3;
+
+        const segs = el('span', 'cs-segs');
+        for (let i = 0; i < 3; i++) {
+            segs.appendChild(el('span', 'cs-seg' + ((campaignMode || (inside && i === idx)) ? ' on' : '')));
+        }
+
+        campaignStrip.append(
+            el('strong', 'cs-badge', '3-MONTH CAMPAIGN'),
+            segs,
+            el('span', 'cs-text', campaignMode
+                ? `Showing all 3 months · ${campaignRangeLabel(start)}`
+                : inside
+                    ? `Month ${idx + 1} of 3 · ${campaignRangeLabel(start)}`
+                    : `Runs ${campaignRangeLabel(start)}`),
+            el('span', 'spacer')
+        );
+
+        const toggle = el('button', 'cs-link', campaignMode ? 'View single month' : 'View all 3 months');
+        toggle.type = 'button';
+        toggle.addEventListener('click', () => {
+            campaignMode = !campaignMode;
+
+            // Leaving the 3-month view: land on the campaign's first month if needed.
+            if (!campaignMode && !inside) {
+                const [sy, sm] = start.split('-').map(Number);
+                viewYear = sy;
+                viewMonth = sm - 1;
+            }
+
+            renderAll();
+        });
+        campaignStrip.appendChild(toggle);
+
+        if (canEdit) {
+            const change = el('button', 'cs-link', 'Change');
+            change.type = 'button';
+            change.addEventListener('click', openCampaignPicker);
+
+            const clear = el('button', 'cs-link danger', 'Clear');
+            clear.type = 'button';
+            clear.addEventListener('click', () => {
+                if (!confirm('Clear the 3-month campaign?')) return;
+                setCampaign(null);
+                renderAll();
+            });
+
+            campaignStrip.append(change, clear);
+        }
+    }
+
+    function openCampaignPicker() {
+        if (!canEdit) return;
+
+        const current = campaignStart();
+        let pickYear = current ? Number(current.slice(0, 4)) : viewYear;
+
+        const overlay = el('div', 'modal-overlay show');
+        overlay.innerHTML = `
+            <div class="modal campaign-modal" role="dialog" aria-modal="true" aria-labelledby="cpTitle" style="max-width:640px">
+                <div class="modal-head">
+                    <div>
+                        <span class="eyebrow">CAMPAIGN PLANNER</span>
+                        <h2 id="cpTitle">Start your 3-month campaign</h2>
+                    </div>
+                    <button class="close-btn" type="button" data-x aria-label="Close"><i data-lucide="x"></i></button>
+                </div>
+                <div class="cp-body">
+                    <p class="help top">Pick the month your campaign begins. It runs for that month and the next two.</p>
+                    <div class="cp-year">
+                        <button type="button" class="mp-nav" id="cpPrev" aria-label="Previous year"><i data-lucide="chevron-left"></i></button>
+                        <strong id="cpYear"></strong>
+                        <button type="button" class="mp-nav" id="cpNext" aria-label="Next year"><i data-lucide="chevron-right"></i></button>
+                    </div>
+                    <div class="cp-grid" id="cpGrid"></div>
+                    <p class="cp-preview" id="cpPreview"></p>
+                </div>
+                <div class="modal-foot">
+                    <button type="button" class="btn-danger hidden" id="cpClear"><i data-lucide="trash-2"></i> Clear campaign</button>
+                    <div class="spacer"></div>
+                    <button type="button" class="btn-outline" data-x>Cancel</button>
+                </div>
+            </div>`;
+
+        document.body.appendChild(overlay);
+
+        const grid = overlay.querySelector('#cpGrid');
+        const preview = overlay.querySelector('#cpPreview');
+        const clearBtn = overlay.querySelector('#cpClear');
+
+        const defaultPreview = () => {
+            preview.textContent = current
+                ? `Current campaign: ${campaignRangeLabel(current)}`
+                : 'Hover a month to preview the 3 months.';
+        };
+
+        const close = () => {
+            overlay.remove();
+            document.removeEventListener('keydown', onKey);
+        };
+
+        const onKey = (e) => { if (e.key === 'Escape') close(); };
+        document.addEventListener('keydown', onKey);
+
+        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
+        overlay.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', close));
+
+        clearBtn.classList.toggle('hidden', !current);
+        clearBtn.addEventListener('click', () => {
+            setCampaign(null);
+            close();
+            renderAll();
+        });
+
+        function draw() {
+            overlay.querySelector('#cpYear').textContent = pickYear;
+            grid.innerHTML = '';
+
+            const buttons = [];
+
+            for (let m = 0; m < 12; m++) {
+                const key = `${pickYear}-${pad(m + 1)}`;
+                const name = new Date(2000, m, 1).toLocaleDateString('en-US', { month: 'long' });
+
+                const inCurrent = current && campaignIndex(current, pickYear, m) >= 0 && campaignIndex(current, pickYear, m) < 3;
+                const isStart = current === key;
+
+                const btn = el('button',
+                    'cp-month' +
+                    (inCurrent ? ' in-campaign' : '') +
+                    (isStart ? ' is-start' : '') +
+                    (monthHasContent(pickYear, m) ? ' has' : ''),
+                    name
+                );
+                btn.type = 'button';
+                btn.setAttribute('aria-label', `Start campaign in ${name} ${pickYear}`);
+
+                const showPreview = () => {
+                    buttons.forEach((b, j) => b.classList.toggle('preview', j >= m && j <= m + 2));
+                    preview.textContent = `Campaign: ${campaignRangeLabel(key)}`;
+                };
+                const hidePreview = () => {
+                    buttons.forEach(b => b.classList.remove('preview'));
+                    defaultPreview();
+                };
+
+                btn.addEventListener('mouseenter', showPreview);
+                btn.addEventListener('focus', showPreview);
+                btn.addEventListener('mouseleave', hidePreview);
+                btn.addEventListener('blur', hidePreview);
+
+                btn.addEventListener('click', () => {
+                    setCampaign(key);
+                    viewYear = pickYear;
+                    viewMonth = m;
+                    close();
+                    renderAll();
+                });
+
+                buttons.push(btn);
+                grid.appendChild(btn);
+            }
+
+            defaultPreview();
+            refreshIcons();
+        }
+
+        overlay.querySelector('#cpPrev').addEventListener('click', () => { pickYear--; draw(); });
+        overlay.querySelector('#cpNext').addEventListener('click', () => { pickYear++; draw(); });
+
+        draw();
+        const first = grid.querySelector('.is-start') || grid.querySelector('.cp-month');
+        if (first) first.focus();
+    }
+
+    campaignBtn.addEventListener('click', openCampaignPicker);
 
     document.querySelectorAll('.view-toggle button').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -817,44 +1449,99 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     let addingChannel = false;
+    let addingHashtag = false;
 
-    function renderChannelPicker() {
-        channelList.innerHTML = '';
+    function renderChipPicker({
+        container,
+        countEl,
+        options,
+        selectedSet,
+        isAdding,
+        setAdding,
+        addChipLabel,
+        placeholder,
+        inputAriaLabel,
+        iconMode,
+        onAdd,
+        onToggle,
+        onRemove
+    }) {
+        if (!container || !countEl) return;
+        container.innerHTML = '';
 
-        // One toggle chip per channel.
-        allChannels().forEach(name => {
+        const redraw = () => renderChipPicker({
+            container, countEl, options, selectedSet, isAdding, setAdding,
+            addChipLabel, placeholder, inputAriaLabel, iconMode, onAdd, onToggle, onRemove
+        });
+        const updateCount = () => {
+            countEl.textContent = `${selectedSet.size} selected`;
+        };
+
+        options().forEach(name => {
             const chip = el('button',
-                'channel-chip' + (draftChannels.has(name) ? ' on' : ''),
-                name
+                'channel-chip' + (selectedSet.has(name) ? ' on' : '')
             );
 
             chip.type = 'button';
-            chip.setAttribute('aria-pressed', String(draftChannels.has(name)));
+            chip.setAttribute('aria-pressed', String(selectedSet.has(name)));
+
+            if (iconMode) {
+                chip.classList.add('icon-chip');
+                chip.dataset.tip = name;
+                chip.setAttribute('aria-label', name);
+                chip.appendChild(channelIcon(name));
+            } else {
+                chip.appendChild(el('span', 'chip-label', name));
+            }
+
+            if (typeof onRemove === 'function') {
+                const x = el('span', 'chip-x', '×');
+                x.setAttribute('role', 'button');
+                x.tabIndex = 0;
+                x.title = `Remove ${name}`;
+                x.setAttribute('aria-label', `Remove ${name}`);
+
+                const doRemove = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onRemove(name);
+                    redraw();
+                };
+
+                x.addEventListener('click', doRemove);
+                x.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') doRemove(e);
+                });
+
+                chip.appendChild(x);
+            }
 
             chip.addEventListener('click', () => {
-                if (draftChannels.has(name)) {
-                    draftChannels.delete(name);
+                const nowSelected = !selectedSet.has(name);
+                if (nowSelected) {
+                    selectedSet.add(name);
                 } else {
-                    draftChannels.add(name);
+                    selectedSet.delete(name);
                 }
 
-                chip.classList.toggle('on', draftChannels.has(name));
-                chip.setAttribute('aria-pressed', String(draftChannels.has(name)));
-                updateChannelCount();
+                chip.classList.toggle('on', nowSelected);
+                chip.setAttribute('aria-pressed', String(nowSelected));
+                updateCount();
+                if (typeof onToggle === 'function') onToggle(name, nowSelected);
             });
 
-            channelList.appendChild(chip);
+            container.appendChild(chip);
         });
 
-        // The last item is either the add-channel chip or the inline box.
-        if (addingChannel) {
+        // The last item is either the add chip or the inline box.
+        if (isAdding()) {
             const wrap = el('span', 'channel-add-inline');
 
             const input = document.createElement('input');
             input.type = 'text';
-            input.placeholder = 'Channel name';
-            input.maxLength = 30;
-            input.setAttribute('aria-label', 'New channel name');
+            input.placeholder = placeholder;
+            input.maxLength = 40;
+            input.setAttribute('aria-label', inputAriaLabel);
 
             const add = el('button', 'channel-chip on', 'Add');
             add.type = 'button';
@@ -863,15 +1550,15 @@ document.addEventListener('DOMContentLoaded', () => {
             cancel.type = 'button';
 
             const submit = () => {
-                if (addCustomChannel(input.value)) addingChannel = false;
-                renderChannelPicker();
+                if (onAdd(input.value)) setAdding(false);
+                redraw();
             };
 
             add.addEventListener('click', submit);
 
             cancel.addEventListener('click', () => {
-                addingChannel = false;
-                renderChannelPicker();
+                setAdding(false);
+                redraw();
             });
 
             input.addEventListener('keydown', (e) => {
@@ -882,31 +1569,117 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (e.key === 'Escape') {
                     e.stopPropagation();
-                    addingChannel = false;
-                    renderChannelPicker();
+                    setAdding(false);
+                    redraw();
                 }
             });
 
             wrap.append(input, add, cancel);
-            channelList.appendChild(wrap);
+            container.appendChild(wrap);
             input.focus();
         } else {
-            const addChip = el('button', 'channel-chip add', '+ Add a new channel');
+            const addChip = el('button', 'channel-chip add', addChipLabel);
             addChip.type = 'button';
 
             addChip.addEventListener('click', () => {
-                addingChannel = true;
-                renderChannelPicker();
+                setAdding(true);
+                redraw();
             });
 
-            channelList.appendChild(addChip);
+            container.appendChild(addChip);
         }
 
-        updateChannelCount();
+        updateCount();
     }
 
-    function updateChannelCount() {
-        channelCount.textContent = `${draftChannels.size} selected`;
+    // ===== PER-CHANNEL BUDGETS =====
+    function currentBudgetTotal() {
+        return [...draftChannels].reduce((s, n) => s + (Number(draftBudgets[n]) || 0), 0);
+    }
+
+    function updateBudgetTotal() {
+        $('budgetTotal').textContent = `${fBudgetCur.value}${money(currentBudgetTotal())}`;
+    }
+
+    function renderChannelBudgets() {
+        const box = $('channelBudgets');
+        box.innerHTML = '';
+
+        const names = [...draftChannels];
+
+        if (!names.length) {
+            box.appendChild(el('p', 'help', 'Select a channel above to give it a budget.'));
+        }
+
+        names.forEach(name => {
+            const row = el('div', 'cb-row');
+
+            const label = el('span', 'cb-name');
+            label.append(channelIcon(name), el('span', '', name));
+
+            const wrap = el('div', 'money-input');
+            const cur = el('span', '', fBudgetCur.value);
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.inputMode = 'decimal';
+            input.placeholder = '0';
+            input.setAttribute('aria-label', `${name} budget`);
+            input.value = draftBudgets[name] ? money(draftBudgets[name]) : '';
+
+            input.addEventListener('focus', () => input.select());
+            input.addEventListener('input', () => {
+                draftBudgets[name] = parseBudget(input.value);
+                updateBudgetTotal();
+            });
+            input.addEventListener('blur', () => {
+                const n = parseBudget(input.value);
+                input.value = n ? money(n) : '';
+            });
+
+            wrap.append(cur, input);
+            row.append(label, wrap);
+            box.appendChild(row);
+        });
+
+        updateBudgetTotal();
+    }
+
+    fBudgetCur.addEventListener('change', renderChannelBudgets);
+
+    function renderChannelPicker() {
+        renderChipPicker({
+            container: channelList,
+            countEl: channelCount,
+            options: pickerChannels,
+            selectedSet: draftChannels,
+            isAdding: () => addingChannel,
+            setAdding: (v) => { addingChannel = v; },
+            addChipLabel: '+ Add channel',
+            placeholder: 'Channel name',
+            inputAriaLabel: 'New channel name',
+            iconMode: true,
+            onAdd: (v) => { const ok = addCustomChannel(v); renderChannelBudgets(); return ok; },
+            onToggle: () => renderChannelBudgets(),
+            onRemove: (n) => { removeChannel(n); delete draftBudgets[n]; renderChannelBudgets(); }
+        });
+        renderChannelBudgets();
+    }
+
+    function renderHashtagPicker() {
+        renderChipPicker({
+            container: hashtagList,
+            countEl: hashtagCount,
+            options: pickerHashtags,
+            selectedSet: draftHashtags,
+            isAdding: () => addingHashtag,
+            setAdding: (v) => { addingHashtag = v; },
+            addChipLabel: '+ Add a new hashtag',
+            placeholder: '#hashtag',
+            inputAriaLabel: 'New hashtag',
+            onAdd: addCustomHashtags,
+            onToggle: (tag, selected) => syncCaptionHashtag(tag, selected),
+            onRemove: removeHashtag
+        });
     }
 
     function setArtwork(dataUrl) {
@@ -947,15 +1720,29 @@ document.addEventListener('DOMContentLoaded', () => {
         fillGoalSelect(item ? item.goal : goals()[0]);
 
         fCaption.value = item ? item.caption : '';
-        fBudget.value = item && item.budget ? money(item.budget) : '';
         fVideo.value = item ? (item.videoUrl || '') : '';
 
         fVideo.classList.remove('invalid');
-        syncBudgetCurrency();
+        fCta.value = item ? (item.ctaUrl || '') : '';
+        fCta.classList.remove('invalid');
+        syncBudgetCurrency(item);
 
         draftChannels = new Set(item ? item.channels : ['Facebook', 'Instagram']);
+
+        // Old posts with one budget: move it onto the first channel.
+        draftBudgets = item
+            ? (item.channelBudgets
+                ? { ...item.channelBudgets }
+                : (item.budget && item.channels && item.channels[0]
+                    ? { [item.channels[0]]: item.budget } : {}))
+            : {};
+
         addingChannel = false;
         renderChannelPicker();
+
+        draftHashtags = new Set(item && Array.isArray(item.hashtags) ? item.hashtags : []);
+        addingHashtag = false;
+        renderHashtagPicker();
 
         fArtwork.value = '';
         setArtwork(item ? item.artwork : null);
@@ -1000,6 +1787,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const existing = allChannels().find(c => c.toLowerCase() === name.toLowerCase());
         const finalName = existing || name;
 
+        // Typing a channel that was removed earlier brings it back.
+        settings.hiddenChannels = settings.hiddenChannels.filter(c => c.toLowerCase() !== finalName.toLowerCase());
+        saveSettingsOnly();
+
         if (!existing) {
             settings.customChannels.push(name);
 
@@ -1013,6 +1804,86 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         draftChannels.add(finalName);
+        return true;
+    }
+
+    // ===== ADD CUSTOM HASHTAGS =====
+    function escapeRegExp(s) {
+        return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function syncCaptionHashtag(tag, added) {
+        const raw = fCaption.value;
+        const lines = raw.replace(/\r\n/g, '\n').split('\n');
+        const isTagLine = (line) => {
+            const trimmed = line.trim();
+            return !!trimmed && trimmed.split(/\s+/).every(tok => /^#[^\s#]+$/.test(tok));
+        };
+
+        if (added) {
+            const existsRe = new RegExp(`(^|\\s)${escapeRegExp(tag)}(?=\\s|$)`, 'i');
+            if (existsRe.test(raw)) return;
+
+            while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+            if (!lines.length) {
+                fCaption.value = tag;
+            } else if (isTagLine(lines[lines.length - 1])) {
+                lines[lines.length - 1] = `${lines[lines.length - 1].trim()} ${tag}`;
+                fCaption.value = lines.join('\n');
+            } else {
+                fCaption.value = `${lines.join('\n')}\n\n${tag}`;
+            }
+        } else {
+            const removeRe = new RegExp(`(^|\\s)${escapeRegExp(tag)}(?=\\s|$)`, 'gi');
+            for (let i = lines.length - 1; i >= 0; i--) {
+                if (!lines[i].trim()) continue;
+                if (isTagLine(lines[i])) {
+                    lines[i] = lines[i].replace(removeRe, ' ').replace(/\s+/g, ' ').trim();
+                }
+                break;
+            }
+            while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+            fCaption.value = lines.join('\n');
+        }
+    }
+
+    function normalizeHashtags(raw) {
+        return String(raw || '')
+            .split(/[\s,]+/)
+            .map(t => t.replace(/^#+/, '').trim())
+            .filter(Boolean)
+            .map(t => '#' + t);
+    }
+
+    function addCustomHashtags(raw) {
+        const tags = normalizeHashtags(raw);
+        if (!tags.length) return false;
+
+        let addedNew = false;
+        tags.forEach(tag => {
+            const existing = allHashtags().find(h => h.toLowerCase() === tag.toLowerCase());
+            const finalTag = existing || tag;
+
+            // Typing a hashtag that was removed earlier brings it back.
+            settings.hiddenHashtags = settings.hiddenHashtags.filter(h => h.toLowerCase() !== finalTag.toLowerCase());
+            addedNew = true;
+
+            if (!existing) {
+                settings.customHashtags.push(tag);
+                addedNew = true;
+            }
+            draftHashtags.add(finalTag);
+            syncCaptionHashtag(finalTag, true);
+        });
+
+        if (addedNew) {
+            try {
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+            } catch (e) {
+                // Saved with the post instead.
+            }
+        }
+
         return true;
     }
 
@@ -1034,8 +1905,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        if (file.size > 2 * 1024 * 1024) {
-            alert('The maximum file size is 2 MB.');
+        if (file.size > 10 * 1024 * 1024) {
+            alert('The maximum file size is 10 MB.');
             fArtwork.value = '';
             return;
         }
@@ -1111,6 +1982,21 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        const ctaUrl = cleanVideoUrl(fCta.value);
+
+        if (ctaUrl === null) {
+            fCta.classList.add('invalid');
+            fCta.focus();
+            return;
+        }
+
+        // Only selected channels with an amount are saved.
+        const channelBudgets = {};
+        [...draftChannels].forEach(n => {
+            if (draftBudgets[n] > 0) channelBudgets[n] = draftBudgets[n];
+        });
+        const budgetTotal = Object.values(channelBudgets).reduce((a, b) => a + b, 0);
+
         const data = {
             title,
             date: fDate.value,
@@ -1118,10 +2004,14 @@ document.addEventListener('DOMContentLoaded', () => {
             category: fCategory.value,
             goal: fGoal.value,
             channels: [...draftChannels],
+            hashtags: [...draftHashtags],
             caption: fCaption.value.trim(),
             artwork: draftArtwork,
-            budget: parseBudget(fBudget.value),
-            videoUrl
+            budget: budgetTotal,
+            channelBudgets,
+            budgetCurrency: normalizePostCurrency(fBudgetCur.value),
+            videoUrl,
+            ctaUrl
         };
 
         let item;
@@ -1172,13 +2062,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!confirm(`Delete "${item.title}"?`)) return;
 
-        const wasReady = status(item).ready;
-
         items = items.filter(i => i.id !== editingId);
 
         if (!persist()) return;
 
-        announce('removed', item, wasReady);
+        announce('removed', item);
 
         closeModal();
         renderAll();
@@ -1239,6 +2127,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Refresh content and discussion status when another tab changes storage.
     window.addEventListener('storage', (e) => {
+        if (e.key === Auth.KEY) {
+            const latest = Auth.load().clients.find(c => c.id === clientId);
+            if (latest) {
+                client = latest;
+                renderClientHeader();
+            }
+            return;
+        }
+
+        // The client edited their goals in another tab.
+        if (e.key === GOALS_KEY) {
+            renderMonthGoals();
+            return;
+        }
+
         if (e.key !== STORAGE_KEY && e.key !== APPROVAL_KEY && e.key !== SEEN_KEY) return;
 
         items = load(STORAGE_KEY, []);
@@ -1250,85 +2153,43 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // ===== MONTHLY OVERVIEW / FEEDBACK PANELS =====
+    // ===== MONTHLY OVERVIEW PANEL =====
     const overviewPanel = document.querySelector('[data-acc="overview"]');
-    const feedbackPanel = document.querySelector('[data-acc="feedback"]');
-
     const overviewTrigger = $('openOverviewBtn');
-    const feedbackTrigger = $('openFeedbackBtn');
 
     function setAccordion(acc, open) {
         acc.classList.toggle('open', open);
-
         acc.querySelector('.acc-head').setAttribute('aria-expanded', String(open));
-
-        const trigger = acc.dataset.acc === 'overview'
-            ? overviewTrigger
-            : feedbackTrigger;
-
-        trigger.setAttribute('aria-expanded', String(open));
-
-        if (open) {
-            const other = acc === overviewPanel ? feedbackPanel : overviewPanel;
-
-            other.classList.remove('open');
-            other.querySelector('.acc-head').setAttribute('aria-expanded', 'false');
-
-            const otherTrigger = other === overviewPanel
-                ? overviewTrigger
-                : feedbackTrigger;
-
-            otherTrigger.setAttribute('aria-expanded', 'false');
-        }
+        overviewTrigger.setAttribute('aria-expanded', String(open));
     }
 
-    // Panels start closed.
+    // Panel starts closed.
     setAccordion(overviewPanel, false);
-    setAccordion(feedbackPanel, false);
 
     overviewTrigger.addEventListener('click', () => {
         setAccordion(overviewPanel, !overviewPanel.classList.contains('open'));
     });
 
-    feedbackTrigger.addEventListener('click', () => {
-        setAccordion(feedbackPanel, !feedbackPanel.classList.contains('open'));
-    });
-
-    document.querySelectorAll('.accordion .acc-head').forEach(head => {
-        head.addEventListener('click', () => {
-            const panel = head.closest('.accordion');
-            setAccordion(panel, false);
-        });
+    overviewPanel.querySelector('.acc-head').addEventListener('click', () => {
+        setAccordion(overviewPanel, false);
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            setAccordion(overviewPanel, false);
-            setAccordion(feedbackPanel, false);
-        }
+        if (e.key === 'Escape') setAccordion(overviewPanel, false);
     });
 
-    [overviewPanel, feedbackPanel].forEach(panel => {
-        panel.addEventListener('click', (e) => {
-            if (e.target === panel) {
-                setAccordion(panel, false);
-            }
-        });
+    overviewPanel.addEventListener('click', (e) => {
+        if (e.target === overviewPanel) setAccordion(overviewPanel, false);
     });
 
-    // Close a utility panel when clicking outside it.
+    // Close the panel when clicking outside it.
     document.addEventListener('pointerdown', (e) => {
-        const openPanel = document.querySelector('.panel-overlay.open');
-
         if (
-            openPanel &&
-            !openPanel.contains(e.target) &&
-            e.target !== overviewTrigger &&
-            !overviewTrigger.contains(e.target) &&
-            e.target !== feedbackTrigger &&
-            !feedbackTrigger.contains(e.target)
+            overviewPanel.classList.contains('open') &&
+            !overviewPanel.contains(e.target) &&
+            !overviewTrigger.contains(e.target)
         ) {
-            setAccordion(openPanel, false);
+            setAccordion(overviewPanel, false);
         }
     });
 
@@ -1377,17 +2238,18 @@ document.addEventListener('DOMContentLoaded', () => {
         $('currencySelect').value = settings.currency;
 
         const allocated = month.reduce(
-            (sum, i) => sum + (Number(i.budget) || 0),
+            (sum, i) => sum + (postCurrencyOf(i, settings.currency) === settings.currency ? (Number(i.budget) || 0) : 0),
             0
         );
+        const allocatedText = allocatedSummary(month, settings.currency);
 
         const planned = settings.budget[monthKey()] || 0;
         const budgetNote = document.querySelector('.budget-text span');
 
         if (budgetNote) {
-            budgetNote.textContent = allocated
-                ? `Allocated to posts: ${settings.currency}${money(allocated)}` +
-                  (planned
+            budgetNote.textContent = allocatedText
+                ? `Allocated to posts: ${allocatedText}` +
+                (planned && allocated
                     ? ` of ${settings.currency}${money(planned)}${allocated > planned ? ' (over budget)' : ''}`
                     : '')
                 : 'Planned paid media spend this month';
@@ -1459,7 +2321,6 @@ document.addEventListener('DOMContentLoaded', () => {
     $('currencySelect').addEventListener('change', (e) => {
         settings.currency = e.target.value;
         persist();
-        syncBudgetCurrency();
         renderOverview();
     });
 
@@ -1542,493 +2403,648 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // ===== FEEDBACK & APPROVAL =====
-    // Notes are for the team. The client approves the month
-    // from their own page after the calendar has been submitted.
+    // ===== MONTH REPORT: PREVIEW, NAVIGATE, PRINT =====
+    const rp = el('div', 'rp hidden');
+    rp.id = 'reportPreview';
+    rp.setAttribute('role', 'dialog');
+    rp.setAttribute('aria-modal', 'true');
+    rp.setAttribute('aria-label', 'Month report preview');
+    rp.innerHTML = `
+        <div class="rp-bar">
+            <div class="rp-bar-left">
+                <button class="rp-btn rp-icon" id="rpClose" type="button" aria-label="Close preview"><i data-lucide="x"></i></button>
+                <div class="rp-bar-title"><strong>Month report</strong><span id="rpBarSub"></span></div>
+            </div>
+            <div class="rp-month-nav">
+                <button class="rp-btn rp-icon" id="rpPrev" type="button" aria-label="Previous month"><i data-lucide="chevron-left"></i></button>
+                <span id="rpMonthLabel"></span>
+                <button class="rp-btn rp-icon" id="rpNext" type="button" aria-label="Next month"><i data-lucide="chevron-right"></i></button>
+            </div>
+            <div class="rp-bar-right">
+                <button class="rp-btn rp-primary" id="rpPrint" type="button"><i data-lucide="printer"></i><span>Print / Save as PDF</span></button>
+            </div>
+        </div>
+        <div class="rp-body">
+            <nav class="rp-nav" id="rpNav" aria-label="Report sections"></nav>
+            <div class="rp-scroll" id="rpScroll"><article class="rp-paper" id="rpPaper"></article></div>
+        </div>`;
+    document.body.appendChild(rp);
 
-    function renderFeedback() {
-        const notes = settings.notes[monthKey()] || [];
-        const list = $('noteList');
+    const rpPaper = rp.querySelector('#rpPaper');
+    const rpScroll = rp.querySelector('#rpScroll');
+    const rpNav = rp.querySelector('#rpNav');
+    let rpSections = [];
 
-        list.innerHTML = '';
+    // ----- small helpers -----
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-        notes.slice().reverse().forEach(note => {
-            const row = el('div', 'note-item');
-            const body = el('div');
-
-            body.appendChild(el('div', 'note-text', note.text));
-
-            const when = new Date(note.at).toLocaleString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-                hour: 'numeric',
-                minute: '2-digit'
-            });
-
-            body.appendChild(
-                el(
-                    'span',
-                    'note-date',
-                    (note.by ? `${note.by} · ` : '') + when
-                )
-            );
-
-            row.appendChild(body);
-
-            // People can delete their own notes.
-            // Older notes without an author can be removed by the team.
-            if (note.byKey === myKey || !note.byKey) {
-                const del = el('button', 'goal-remove');
-
-                del.type = 'button';
-                del.setAttribute('aria-label', 'Delete note');
-                del.innerHTML = '<i data-lucide="trash-2"></i>';
-
-                del.addEventListener('click', () => {
-                    settings.notes[monthKey()] = notes.filter(
-                        n => n.id !== note.id
-                    );
-
-                    persist();
-                    renderFeedback();
-                    refreshIcons();
-                });
-
-                row.appendChild(del);
-            }
-
-            list.appendChild(row);
-        });
-
-        const approval = settings.approval[monthKey()];
-
-        $('approveIntro').textContent =
-            'The client approves the whole month from their own page, after you send it for review.';
-
-        $('approveIntro').classList.toggle('hidden', !!approval);
-        $('approveBtn').classList.toggle('hidden', !canApprove || !!approval);
-        $('approvedBox').classList.toggle('hidden', !approval);
-        $('revokeBtn').classList.toggle('hidden', !canApprove);
-
-        if (approval) {
-            $('approvedText').textContent =
-                `${approval.name}${approval.email ? ` (${approval.email})` : ''} on ` +
-                new Date(approval.at).toLocaleDateString('en-US', {
-                    month: 'long',
-                    day: 'numeric',
-                    year: 'numeric'
-                });
-        }
-    }
-
-    // ===== ADD FEEDBACK =====
-    $('addFeedbackBtn').addEventListener('click', () => {
-        const box = $('feedbackText');
-        const text = box.value.trim();
-
-        if (!text) {
-            box.focus();
-            return;
-        }
-
-        const key = monthKey();
-
-        settings.notes[key] = settings.notes[key] || [];
-
-        settings.notes[key].push({
-            id: String(Date.now()),
-            text,
-            at: new Date().toISOString(),
-            by: me.name,
-            byKey: myKey
-        });
-
-        if (!persist()) return;
-
-        // PM notes go to the client and executives.
-        // Executive notes go to the client and PM.
-        const roles = me.role === 'pm'
-            ? ['client', 'exec']
-            : ['client', 'pm'];
-
-        const snippet = text.length > 90
-            ? text.slice(0, 90) + '…'
-            : text;
-
-        tell(
-            roles,
-            'New feedback',
-            `${me.name} on ${monthLabel()}: “${snippet}”`,
-            null,
-            key
-        );
-
-        box.value = '';
-
-        renderFeedback();
-        refreshIcons();
-    });
-
-    // ===== PRINT MONTH REPORT =====
-    // Builds a printable report in a hidden container.
-    // Print CSS shows only this container.
-
-    const printRoot = el('div');
-    printRoot.id = 'printReport';
-    document.body.appendChild(printRoot);
-
-    // Counts items by one key or several keys.
     function tally(list, keyFn) {
         const t = {};
-
         list.forEach(i => {
-            [].concat(keyFn(i)).forEach(k => {
-                if (k) t[k] = (t[k] || 0) + 1;
-            });
+            [].concat(keyFn(i)).forEach(k => { if (k) t[k] = (t[k] || 0) + 1; });
         });
-
-        return Object.entries(t).sort(
-            (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
-        );
+        return Object.entries(t).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     }
 
-    function breakdown(title, entries) {
-        const box = el('div', 'pr-break');
-
+    function barChart(title, entries, withIcons) {
+        const box = el('div', 'rp-card');
         box.appendChild(el('h4', '', title));
 
         if (!entries.length) {
-            box.appendChild(el('p', 'pr-muted', 'None'));
+            box.appendChild(el('p', 'rp-muted', 'Nothing to show yet.'));
             return box;
         }
 
+        const max = Math.max(...entries.map(e => e[1]), 1);
+
         entries.forEach(([name, count]) => {
-            const row = el('div', 'pr-line');
+            const row = el('div', 'rp-bar-row');
+            const label = el('span', 'rp-bar-label');
+            if (withIcons) label.appendChild(channelIcon(name));
+            label.appendChild(el('span', '', name));
 
-            row.append(
-                el('span', '', name),
-                el('b', '', count)
-            );
+            const track = el('span', 'rp-track');
+            const fill = el('i', 'rp-fill');
+            fill.style.width = `${(count / max) * 100}%`;
+            track.appendChild(fill);
 
+            row.append(label, track, el('b', '', String(count)));
             box.appendChild(row);
         });
 
         return box;
     }
 
-    function readinessLabel(s) {
-        if (s.ready) return 'Ready to review';
-
-        if (!s.hasCaption && !s.hasArt) {
-            return 'Needs caption & artwork or video';
+    function goTo(id) {
+        if (id === 'rp-cover') {
+            rpScroll.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
         }
-
-        return s.hasCaption
-            ? 'Needs artwork or video'
-            : 'Needs caption';
+        const t = document.getElementById(id);
+        if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    // ----- highlight the section being read -----
+    function updateSpy() {
+        const top = rpScroll.getBoundingClientRect().top + 90;
+        let cur = rpSections[0] && rpSections[0].id;
+
+        rpSections.forEach(s => {
+            const t = document.getElementById(s.id);
+            if (t && t.getBoundingClientRect().top <= top) cur = s.id;
+        });
+
+        let curDay = null;
+        rpPaper.querySelectorAll('.rp-day').forEach(d => {
+            if (d.getBoundingClientRect().top <= top) curDay = d.id;
+        });
+
+        rpNav.querySelectorAll('.rp-nav-item').forEach(b => b.classList.toggle('active', b.dataset.target === cur));
+        rpNav.querySelectorAll('.rp-nav-day').forEach(b => b.classList.toggle('active', b.dataset.target === curDay));
+    }
+
+    let spyQueued = false;
+    rpScroll.addEventListener('scroll', () => {
+        if (spyQueued) return;
+        spyQueued = true;
+        requestAnimationFrame(() => { spyQueued = false; updateSpy(); });
+    });
+
+    // ----- build the report -----
     function buildReport() {
-        printRoot.innerHTML = '';
+        rpPaper.innerHTML = '';
+        rpNav.innerHTML = '';
+        rpSections = [];
+
+        rp.querySelector('#rpMonthLabel').textContent = monthLabel();
+        rp.querySelector('#rpBarSub').textContent = client.name;
 
         const key = monthKey();
+        const cur = settings.currency;
 
         const month = items
             .filter(i => i.date.startsWith(key))
-            .sort((a, b) =>
-                `${a.date} ${a.time || ''}`.localeCompare(
-                    `${b.date} ${b.time || ''}`
-                )
-            );
+            .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
 
+        const total = month.length;
         const ready = month.filter(i => status(i).ready).length;
         const noCaption = month.filter(i => !status(i).hasCaption).length;
         const noArtwork = month.filter(i => !status(i).hasArt).length;
 
         const byDay = {};
-
-        month.forEach(i => {
-            (byDay[i.date] = byDay[i.date] || []).push(i);
-        });
-
+        month.forEach(i => { (byDay[i.date] = byDay[i.date] || []).push(i); });
         const dayKeys = Object.keys(byDay).sort();
 
-        // ===== REPORT HEADER =====
-        const head = el('header', 'pr-head');
-
-        head.append(
-            el('span', 'pr-eyebrow', `Content planner · ${client.name}`),
-            el('h1', '', `${monthLabel()} content report`)
-        );
-
+        const approval = loadApprovals()[key];
+        const planned = Number(settings.budget[key]) || 0;
+        const allocated = month.reduce((sum, i) => sum + (postCurrencyOf(i, cur) === cur ? (Number(i.budget) || 0) : 0), 0);
+        const allocatedText = allocatedSummary(month, cur);
+        const notes = settings.notes[key] || [];
         const theme = (settings.theme[key] || '').trim();
         const tagline = (settings.tagline[key] || '').trim();
 
-        if (theme) {
-            head.appendChild(
-                el('p', 'pr-theme', `Campaign theme: ${theme}`)
-            );
-        }
+        let secNo = 0;
+        const section = (id, title, intro) => {
+            const num = String(++secNo).padStart(2, '0');
+            rpSections.push({ id, title, num });
 
-        if (tagline) {
-            head.appendChild(
-                el('p', 'pr-theme', `Tagline: ${tagline}`)
-            );
-        }
+            const sec = el('section', 'rp-sec');
+            sec.id = id;
 
-        printRoot.appendChild(head);
+            const head = el('div', 'rp-sec-head');
+            head.append(el('span', 'rp-sec-num', num), el('h2', '', title));
+            sec.appendChild(head);
 
-        // ===== OVERALL STATS =====
-        printRoot.appendChild(el('h2', '', 'Overall stats'));
+            if (intro) sec.appendChild(el('p', 'rp-sec-intro', intro));
+            rpPaper.appendChild(sec);
+            return sec;
+        };
 
-        const stats = el('div', 'pr-stats');
+        // ===== COVER =====
+        rpSections.push({ id: 'rp-cover', title: 'Cover', num: '' });
 
-        [
-            ['Posts', month.length],
-            ['Days with posts', dayKeys.length],
-            ['Ready to review', ready],
-            ['Captions needed', noCaption],
-            ['Artwork or video needed', noArtwork]
-        ].forEach(([label, value]) => {
-            const s = el('div', 'pr-stat');
+        const state = approval && approval.status === 'approved'
+            ? ['ok', 'Approved by client']
+            : approval && approval.status === 'submitted'
+                ? ['wait', 'Awaiting client approval']
+                : ['draft', 'Not yet sent to client'];
 
-            s.append(
-                el('strong', '', value),
-                el('span', '', label)
-            );
-
-            stats.appendChild(s);
-        });
-
-        printRoot.appendChild(stats);
-
-        // ===== BUDGET AND APPROVAL STATUS =====
-        const mApproval = loadApprovals()[key];
-
-        const allocated = month.reduce(
-            (sum, i) => sum + (Number(i.budget) || 0),
-            0
+        const cover = el('header', 'rp-cover');
+        cover.id = 'rp-cover';
+        cover.append(
+            el('span', 'rp-eyebrow', 'Monthly content report'),
+            el('h1', '', client.name),
+            el('p', 'rp-period', monthLabel())
         );
 
-        const facts = el('p', 'pr-facts');
+        const meta = el('div', 'rp-cover-meta');
+        meta.append(
+            el('span', 'rp-pill ' + state[0], state[1]),
+            el('span', 'rp-meta-s', `Prepared by ${me.name}`),
+            el('span', 'rp-meta-s', `Generated ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`)
+        );
+        cover.appendChild(meta);
 
-        facts.textContent =
-            `Media budget: ${settings.currency}${money(settings.budget[key])}` +
-            (allocated
-                ? ` (${settings.currency}${money(allocated)} allocated to posts)`
-                : '') +
-            '  ·  ' +
-            (
-                mApproval && mApproval.status === 'approved'
-                    ? `Calendar approved by the client on ${new Date(mApproval.at).toLocaleDateString('en-US', {
-                        month: 'long',
-                        day: 'numeric',
-                        year: 'numeric'
-                    })}`
-                    : mApproval && mApproval.status === 'submitted'
-                        ? 'Calendar sent to the client for approval'
-                        : 'Calendar not yet sent to the client'
-            );
+        if (theme || tagline) {
+            const t = el('div', 'rp-theme');
+            [['Campaign theme', theme], ['Tagline', tagline]].forEach(([label, val]) => {
+                if (!val) return;
+                const b = el('div');
+                b.append(el('span', '', label), el('strong', '', val));
+                t.appendChild(b);
+            });
+            cover.appendChild(t);
+        }
 
-        printRoot.appendChild(facts);
+        rpPaper.appendChild(cover);
 
-        // ===== SUMMARY =====
-        printRoot.appendChild(el('h2', '', 'Summary'));
+        // ===== 01 SUMMARY =====
+        const sum = section('rp-summary', 'Summary');
+
+        const kpis = el('div', 'rp-kpis');
+        [
+            ['Posts planned', total, `across ${plural(dayKeys.length, 'day')}`, ''],
+            ['Ready to review', ready, `${pct(ready, total)}% of posts`, ' hl'],
+            ['Captions needed', noCaption, noCaption ? 'waiting on copy' : 'all written', ''],
+            ['Artwork or video needed', noArtwork, noArtwork ? 'waiting on visuals' : 'all attached', '']
+        ].forEach(([label, value, note, hl]) => {
+            const k = el('div', 'rp-kpi' + hl);
+            k.append(el('span', 'rp-kpi-label', label), el('strong', '', String(value)), el('small', '', note));
+            kpis.appendChild(k);
+        });
+        sum.appendChild(kpis);
+
+        const prog = el('div', 'rp-progress');
+        const progHead = el('div', 'rp-progress-head');
+        progHead.append(el('span', '', 'Review readiness'), el('b', '', `${ready} of ${total} ready`));
+        const progTrack = el('div', 'rp-track big');
+        const progFill = el('i', 'rp-fill');
+        progFill.style.width = `${pct(ready, total)}%`;
+        progTrack.appendChild(progFill);
+        prog.append(progHead, progTrack);
+        sum.appendChild(prog);
 
         let summary;
-
-        if (!month.length) {
+        if (!total) {
             summary = `No content is planned for ${monthLabel()} yet.`;
         } else {
-            const busiest = dayKeys.reduce(
-                (best, d) =>
-                    byDay[d].length > byDay[best].length ? d : best,
-                dayKeys[0]
-            );
-
+            const busiest = dayKeys.reduce((best, d) => (byDay[d].length > byDay[best].length ? d : best), dayKeys[0]);
             const topChannel = tally(month, i => i.channels || [])[0];
 
-            const parts = [
-                `${month.length} post${month.length === 1 ? ' is' : 's are'} planned across ${dayKeys.length} day${dayKeys.length === 1 ? '' : 's'} in ${monthLabel()}.`,
-                `${ready} ${ready === 1 ? 'is' : 'are'} ready for review; ${noCaption} still ${noCaption === 1 ? 'needs a caption' : 'need captions'} and ${noArtwork} ${noArtwork === 1 ? 'needs artwork or a video' : 'need artwork or a video'}.`,
-                `The busiest day is ${prettyDate(busiest)} with ${byDay[busiest].length} post${byDay[busiest].length === 1 ? '' : 's'}.`
-            ];
-
-            if (topChannel) {
-                parts.push(
-                    `The most used channel is ${topChannel[0]} (${topChannel[1]} post${topChannel[1] === 1 ? '' : 's'}).`
-                );
-            }
-
-            summary = parts.join(' ');
+            summary = [
+                `${plural(total, 'post')} ${total === 1 ? 'is' : 'are'} planned across ${plural(dayKeys.length, 'day')} in ${monthLabel()}.`,
+                `${ready} ${ready === 1 ? 'is' : 'are'} ready for review; ${noCaption} ${noCaption === 1 ? 'needs a caption' : 'need captions'} and ${noArtwork} ${noArtwork === 1 ? 'needs artwork or a video' : 'need artwork or a video'}.`,
+                `The busiest day is ${prettyDate(busiest)} with ${plural(byDay[busiest].length, 'post')}.`,
+                topChannel ? `The most used channel is ${topChannel[0]} (${plural(topChannel[1], 'post')}).` : ''
+            ].filter(Boolean).join(' ');
         }
+        sum.appendChild(el('p', 'rp-lead', summary));
 
-        printRoot.appendChild(
-            el('p', 'pr-summary', summary)
-        );
+        const pending = month.filter(i => !status(i).ready);
+        const attn = el('div', 'rp-card');
+        attn.appendChild(el('h4', '', 'Needs attention'));
 
-        // ===== BREAKDOWNS =====
+        if (!pending.length) {
+            attn.appendChild(el('p', 'rp-good', total ? 'Every post is ready for review.' : 'Add content to see what needs attention.'));
+        } else {
+            const ul = el('ul', 'rp-attn');
+            pending.slice(0, 8).forEach(i => {
+                const s = status(i);
+                const li = el('li');
+                li.append(
+                    el('strong', '', i.title || 'Untitled content'),
+                    el('span', 'rp-meta-s', prettyDate(i.date)),
+                    el('span', 'rp-tag', !s.hasCaption && !s.hasArt ? 'Caption + artwork' : !s.hasCaption ? 'Caption' : 'Artwork or video')
+                );
+                ul.appendChild(li);
+            });
+            attn.appendChild(ul);
+            if (pending.length > 8) attn.appendChild(el('p', 'rp-muted', `+ ${pending.length - 8} more not shown`));
+        }
+        sum.appendChild(attn);
+
+        // ===== 02 BREAKDOWN =====
         const goalCounts = {};
+        goals().forEach(g => { goalCounts[g] = 0; });
+        month.forEach(i => { if (i.goal) goalCounts[i.goal] = (goalCounts[i.goal] || 0) + 1; });
 
-        goals().forEach(g => {
-            goalCounts[g] = 0;
-        });
+        const onlyCap = month.filter(i => !status(i).hasCaption && status(i).hasArt).length;
+        const onlyArt = month.filter(i => status(i).hasCaption && !status(i).hasArt).length;
+        const both = month.filter(i => !status(i).hasCaption && !status(i).hasArt).length;
 
-        month.forEach(i => {
-            if (i.goal) {
-                goalCounts[i.goal] = (goalCounts[i.goal] || 0) + 1;
-            }
-        });
-
-        const readiness = [
-            ['Ready to review', ready],
-            [
-                'Needs caption only',
-                month.filter(i => !status(i).hasCaption && status(i).hasArt).length
-            ],
-            [
-                'Needs artwork or video only',
-                month.filter(i => status(i).hasCaption && !status(i).hasArt).length
-            ],
-            [
-                'Needs caption & artwork or video',
-                month.filter(i => !status(i).hasCaption && !status(i).hasArt).length
-            ]
-        ];
-
-        const grid = el('div', 'pr-grid');
-
+        const brk = section('rp-breakdown', 'Channels, categories & goals', 'Where the month’s content is going.');
+        const grid = el('div', 'rp-grid2');
         grid.append(
-            breakdown('Posts by channel', tally(month, i => i.channels || [])),
-            breakdown('Posts by category', tally(month, i => i.category)),
-            breakdown('Posts by business goal', Object.entries(goalCounts)),
-            breakdown('Readiness', readiness)
+            barChart('Posts by channel', tally(month, i => i.channels || []), true),
+            barChart('Posts by category', tally(month, i => i.category)),
+            barChart('Posts by business goal', Object.entries(goalCounts))
         );
 
-        printRoot.appendChild(grid);
+        const rd = el('div', 'rp-card');
+        rd.appendChild(el('h4', '', 'Readiness'));
+        if (!total) {
+            rd.appendChild(el('p', 'rp-muted', 'Nothing to show yet.'));
+        } else {
+            const stack = el('div', 'rp-stack');
+            const legend = el('div', 'rp-legend');
+            [
+                ['Ready to review', ready, 'c-ready'],
+                ['Needs caption', onlyCap, 'c-cap'],
+                ['Needs artwork or video', onlyArt, 'c-art'],
+                ['Needs both', both, 'c-both']
+            ].forEach(([label, n, cls]) => {
+                if (n) {
+                    const seg = el('i', cls);
+                    seg.style.flexGrow = n;
+                    seg.title = `${label}: ${n}`;
+                    stack.appendChild(seg);
+                }
+                const li = el('span', 'rp-legend-item');
+                li.append(el('i', cls), el('span', '', label), el('b', '', String(n)));
+                legend.appendChild(li);
+            });
+            rd.append(stack, legend);
+        }
+        grid.appendChild(rd);
+        brk.appendChild(grid);
 
-        // ===== DAILY CONTENT =====
-        printRoot.appendChild(
-            el('h2', 'pr-daily-title', 'Daily content')
-        );
+        // ===== 03 CALENDAR AT A GLANCE =====
+        const gl = section('rp-glance', 'Calendar at a glance', 'Select a day to jump to its content.');
+        const glWrap = el('div', 'rp-glance');
+
+        const mini = el('div', 'rp-mini');
+        ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(d => mini.appendChild(el('span', 'rp-mini-dow', d)));
+
+        const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+        const dim = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+        for (let i = 0; i < firstDow; i++) mini.appendChild(el('span', 'rp-mini-cell blank'));
+
+        for (let d = 1; d <= dim; d++) {
+            const ds = `${key}-${pad(d)}`;
+            const n = (byDay[ds] || []).length;
+            const cell = el(n ? 'button' : 'span', 'rp-mini-cell' + (n ? ` has lv${Math.min(n, 4)}` : ''));
+            cell.appendChild(el('b', '', String(d)));
+
+            if (n) {
+                cell.type = 'button';
+                cell.appendChild(el('small', '', String(n)));
+                cell.title = `${prettyDate(ds)}: ${plural(n, 'post')}`;
+                cell.addEventListener('click', () => goTo('rp-day-' + ds));
+            }
+            mini.appendChild(cell);
+        }
+        glWrap.appendChild(mini);
+
+        const facts = el('div', 'rp-card rp-facts');
+        facts.appendChild(el('h4', '', 'Highlights'));
+
+        const topCh = tally(month, i => i.channels || [])[0];
+        const busiestDay = dayKeys.length
+            ? dayKeys.reduce((best, d) => (byDay[d].length > byDay[best].length ? d : best), dayKeys[0])
+            : null;
+
+        [
+            ['Busiest day', busiestDay ? `${prettyDate(busiestDay)} · ${plural(byDay[busiestDay].length, 'post')}` : '—'],
+            ['First post', dayKeys.length ? prettyDate(dayKeys[0]) : '—'],
+            ['Last post', dayKeys.length ? prettyDate(dayKeys[dayKeys.length - 1]) : '—'],
+            ['Average per active day', dayKeys.length ? (total / dayKeys.length).toFixed(1) : '—'],
+            ['Top channel', topCh ? `${topCh[0]} · ${topCh[1]}` : '—']
+        ].forEach(([label, value]) => {
+            const row = el('div', 'rp-fact');
+            row.append(el('span', '', label), el('b', '', value));
+            facts.appendChild(row);
+        });
+
+        glWrap.appendChild(facts);
+        gl.appendChild(glWrap);
+
+        // ===== 04 DAILY CONTENT =====
+        const daily = section('rp-daily', 'Daily content', total ? `${plural(total, 'post')} in date order.` : '');
 
         if (!dayKeys.length) {
-            printRoot.appendChild(
-                el('p', 'pr-muted', 'Nothing has been planned for this month.')
-            );
+            daily.appendChild(el('p', 'rp-muted', 'Nothing has been planned for this month.'));
         }
 
-        dayKeys.forEach(dateStr => {
-            const list = byDay[dateStr];
-            const d = new Date(`${dateStr}T00:00:00`);
+        dayKeys.forEach(ds => {
+            const list = byDay[ds];
+            const d = new Date(`${ds}T00:00:00`);
 
-            const day = el('section', 'pr-day');
-            const dh = el('div', 'pr-day-head');
+            const day = el('div', 'rp-day');
+            day.id = 'rp-day-' + ds;
 
+            const dh = el('div', 'rp-day-head');
             dh.append(
-                el('h3', '', d.toLocaleDateString('en-US', {
-                    weekday: 'long',
-                    month: 'long',
-                    day: 'numeric'
-                })),
-                el('span', '', `${list.length} post${list.length === 1 ? '' : 's'}`)
+                el('h3', '', d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })),
+                el('span', '', plural(list.length, 'post'))
             );
-
             day.appendChild(dh);
 
             list.forEach(it => {
                 const s = status(it);
-                const post = el('article', 'pr-post');
+                const post = el('article', 'rp-post');
 
                 if (it.artwork) {
                     const img = document.createElement('img');
+                    img.className = 'rp-thumb';
                     img.src = it.artwork;
                     img.alt = '';
                     post.appendChild(img);
+                } else {
+                    post.appendChild(el('div', 'rp-thumb empty', it.videoUrl ? 'Video' : 'No artwork'));
                 }
 
-                const body = el('div', 'pr-post-body');
-                const top = el('div', 'pr-post-top');
+                const body = el('div', 'rp-post-body');
 
+                const top = el('div', 'rp-post-top');
                 top.append(
                     el('strong', '', it.title || 'Untitled content'),
-                    el(
-                        'span',
-                        'pr-badge' + (s.ready ? ' ok' : ''),
-                        readinessLabel(s)
-                    )
+                    el('span', 'rp-badge' + (s.ready ? ' ok' : ''), s.ready ? 'Ready' : (!s.hasCaption && !s.hasArt ? 'Needs caption & artwork' : !s.hasCaption ? 'Needs caption' : 'Needs artwork or video'))
                 );
+                body.appendChild(top);
 
-                const meta = [
+                body.appendChild(el('p', 'rp-meta-s', [
                     formatTime(it.time),
-                    (it.channels || []).join(', ') || 'No channels',
                     it.category,
                     it.goal ? `Goal: ${it.goal}` : '',
-                    it.budget ? `Budget: ${settings.currency}${money(it.budget)}` : '',
-                    it.videoUrl ? `Video: ${it.videoUrl}` : ''
-                ].filter(Boolean).join(' · ');
+                    it.budget ? `Budget: ${postCurrencyOf(it, cur)}${money(it.budget)}` : ''
+                ].filter(Boolean).join(' · ')));
 
-                body.append(
-                    top,
-                    el('p', 'pr-meta', meta),
-                    el(
-                        'p',
-                        'pr-caption' + (s.hasCaption ? '' : ' pr-muted'),
-                        s.hasCaption ? it.caption : 'No caption yet.'
-                    )
-                );
+                const chs = el('div', 'rp-chs');
+                (it.channels || []).forEach(name => {
+                    const chip = el('span', 'rp-ch');
+                    chip.append(channelIcon(name), el('span', '', name));
+                    chs.appendChild(chip);
+                });
+                if (!(it.channels || []).length) chs.appendChild(el('span', 'rp-meta-s', 'No channels'));
+                body.appendChild(chs);
+
+                body.appendChild(el('p', 'rp-caption' + (s.hasCaption ? '' : ' empty'), s.hasCaption ? it.caption : 'No caption yet.'));
+
+                if (Array.isArray(it.hashtags) && it.hashtags.length) {
+                    body.appendChild(el('p', 'rp-tags', it.hashtags.join(' ')));
+                }
+
+                if (it.videoUrl) {
+                    const a = el('a', 'rp-link', it.videoUrl);
+                    a.href = it.videoUrl;
+                    a.target = '_blank';
+                    a.rel = 'noopener';
+                    body.appendChild(a);
+                }
+
+                if (it.ctaUrl) {
+                    const c = el('a', 'rp-link', 'CTA: ' + it.ctaUrl);
+                    c.href = it.ctaUrl;
+                    c.target = '_blank';
+                    c.rel = 'noopener';
+                    body.appendChild(c);
+                }
 
                 post.appendChild(body);
                 day.appendChild(post);
             });
 
-            printRoot.appendChild(day);
+            daily.appendChild(day);
         });
 
-        // ===== REPORT FOOTER =====
-        printRoot.appendChild(
-            el(
-                'footer',
-                'pr-foot',
-                `Generated ${new Date().toLocaleString('en-US', {
-                    month: 'long',
-                    day: 'numeric',
-                    year: 'numeric',
-                    hour: 'numeric',
-                    minute: '2-digit'
-                })} · OnePoint`
-            )
-        );
+        // ===== 05 BUDGET & APPROVAL =====
+        const bud = section('rp-budget', 'Budget & approval');
+
+        const remaining = planned - allocated;
+        const bk = el('div', 'rp-kpis three');
+        [
+            ['Planned media budget', `${cur}${money(planned)}`, 'for the month', ''],
+            ['Allocated to posts', allocatedText || `${cur}${money(0)}`, `${plural(month.filter(i => i.budget).length, 'post')} with a budget`, ''],
+            [remaining < 0 ? 'Over budget by' : 'Remaining', `${cur}${money(Math.abs(remaining))}`, planned ? `${pct(allocated, planned)}% allocated` : 'no budget set', remaining < 0 ? ' warn' : '']
+        ].forEach(([label, value, note, cls]) => {
+            const k = el('div', 'rp-kpi' + cls);
+            k.append(el('span', 'rp-kpi-label', label), el('strong', '', value), el('small', '', note));
+            bk.appendChild(k);
+        });
+        bud.appendChild(bk);
+
+        if (planned) {
+            const bt = el('div', 'rp-track big' + (allocated > planned ? ' over' : ''));
+            const bf = el('i', 'rp-fill');
+            bf.style.width = `${Math.min(100, pct(allocated, planned))}%`;
+            bt.appendChild(bf);
+            bud.appendChild(bt);
+        }
+
+        const budgeted = month.filter(i => i.budget);
+        if (budgeted.length) {
+            const tbl = el('div', 'rp-card');
+            tbl.appendChild(el('h4', '', 'Post budgets'));
+            budgeted.forEach(i => {
+                const row = el('div', 'rp-line');
+                row.append(
+                    el('span', '', `${prettyDate(i.date)} · ${i.title || 'Untitled content'}`),
+                    el('b', '', `${postCurrencyOf(i, cur)}${money(i.budget)}`)
+                );
+                tbl.appendChild(row);
+
+                // Per-channel breakdown
+                Object.entries(i.channelBudgets || {}).forEach(([ch, amt]) => {
+                    const sub = el('div', 'rp-line');
+                    sub.append(
+                        el('span', 'rp-meta-s', `   ↳ ${ch}`),
+                        el('span', 'rp-meta-s', `${postCurrencyOf(i, cur)}${money(amt)}`)
+                    );
+                    tbl.appendChild(sub);
+                });
+            });
+            bud.appendChild(tbl);
+        }
+
+        const ap = el('div', 'rp-card rp-approval');
+        ap.appendChild(el('h4', '', 'Client approval'));
+        const apRow = el('div', 'rp-approval-row');
+        apRow.appendChild(el('span', 'rp-pill ' + state[0], state[1]));
+        apRow.appendChild(el('span', 'rp-meta-s',
+            approval && approval.status === 'approved' && approval.at
+                ? `Approved on ${new Date(approval.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
+                : approval && approval.status === 'submitted'
+                    ? 'The calendar has been sent and is waiting for the client.'
+                    : 'Send the calendar for review from the review bar.'));
+        ap.appendChild(apRow);
+        bud.appendChild(ap);
+
+        if (notes.length) {
+            const nt = el('div', 'rp-card');
+            nt.appendChild(el('h4', '', 'Team notes'));
+            notes.forEach(n => {
+                const row = el('div', 'rp-note');
+                row.appendChild(el('p', '', n.text));
+                row.appendChild(el('span', 'rp-meta-s',
+                    (n.by ? `${n.by} · ` : '') +
+                    new Date(n.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })));
+                nt.appendChild(row);
+            });
+            bud.appendChild(nt);
+        }
+
+        // ===== FOOTER =====
+        rpPaper.appendChild(el('footer', 'rp-foot',
+            `${client.name} · ${monthLabel()} content report · Generated ${new Date().toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })} · OnePoint`));
+
+        // ===== SIDEBAR NAV =====
+        rpSections.forEach(s => {
+            const b = el('button', 'rp-nav-item');
+            b.type = 'button';
+            b.dataset.target = s.id;
+            if (s.num) b.appendChild(el('span', 'rp-nav-num', s.num));
+            b.appendChild(el('span', '', s.title));
+            b.addEventListener('click', () => goTo(s.id));
+            rpNav.appendChild(b);
+
+            if (s.id === 'rp-daily' && dayKeys.length) {
+                const sub = el('div', 'rp-nav-days');
+                dayKeys.forEach(ds => {
+                    const d = new Date(`${ds}T00:00:00`);
+                    const db = el('button', 'rp-nav-day');
+                    db.type = 'button';
+                    db.dataset.target = 'rp-day-' + ds;
+                    db.append(
+                        el('span', '', d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })),
+                        el('b', '', String(byDay[ds].length))
+                    );
+                    db.addEventListener('click', () => goTo('rp-day-' + ds));
+                    sub.appendChild(db);
+                });
+                rpNav.appendChild(sub);
+            }
+        });
+
+        refreshIcons();
+        updateSpy();
     }
 
-    // ===== PRINT REPORT =====
-    function printReport() {
+    // ----- open, close, month arrows, print -----
+    function openReport() {
         buildReport();
+        rp.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        rpScroll.scrollTop = 0;
+        updateSpy();
+        rp.querySelector('#rpClose').focus();
+    }
 
+    function closeReport() {
+        rp.classList.add('hidden');
+        document.body.style.overflow = '';
+    }
+
+    function shiftReportMonth(delta) {
+        viewMonth += delta;
+        if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+        if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+        renderAll();
+        buildReport();
+        rpScroll.scrollTop = 0;
+    }
+
+    function printReport() {
         const prevTitle = document.title;
-
         document.title = `${client.name} - ${monthLabel()} content report`;
 
         const restore = () => {
             document.title = prevTitle;
             window.removeEventListener('afterprint', restore);
         };
-
         window.addEventListener('afterprint', restore);
 
         // Wait for artwork thumbnails to decode before printing.
-        const imgs = [...printRoot.querySelectorAll('img')].map(img =>
-            img.decode ? img.decode().catch(() => {}) : null
+        const imgs = [...rpPaper.querySelectorAll('img')].map(img =>
+            img.decode ? img.decode().catch(() => { }) : null
         );
 
         Promise.all(imgs).then(() => window.print());
     }
 
-    $('printReportBtn').addEventListener('click', printReport);
+    rp.querySelector('#rpClose').addEventListener('click', closeReport);
+    rp.querySelector('#rpPrev').addEventListener('click', () => shiftReportMonth(-1));
+    rp.querySelector('#rpNext').addEventListener('click', () => shiftReportMonth(1));
+    rp.querySelector('#rpPrint').addEventListener('click', printReport);
+
+    document.addEventListener('keydown', (e) => {
+        if (rp.classList.contains('hidden')) return;
+        if (e.key === 'Escape') closeReport();
+        if (e.key === 'ArrowLeft' && e.altKey) shiftReportMonth(-1);
+        if (e.key === 'ArrowRight' && e.altKey) shiftReportMonth(1);
+    });
+
+    $('printReportBtn').addEventListener('click', openReport);
 
     // ===== INITIALIZE CALENDAR =====
-    renderAll();
+    const calendarPage = document.querySelector('.calendar-page');
+    const calHeader = document.querySelector('.cal-header');
+    const calToolbar = document.querySelector('.cal-toolbar');
+    const calCard = document.querySelector('.cal-card');
+    function syncStickyOffset() {
+        if (calendarPage && calHeader) {
+            calendarPage.style.setProperty('--cal-page-head-h', `${calHeader.offsetHeight}px`);
+        }
+        if (calToolbar && calCard) {
+            calCard.style.setProperty('--cal-toolbar-h', `${calToolbar.offsetHeight}px`);
+        }
+    }
+    syncStickyOffset();
+    if (window.ResizeObserver) {
+        const ro = new ResizeObserver(syncStickyOffset);
+        if (calHeader) ro.observe(calHeader);
+        if (calToolbar) ro.observe(calToolbar);
+    } else {
+        window.addEventListener('resize', syncStickyOffset);
+    }
+
+    try {
+        renderAll();
+    } catch (err) {
+        console.error(err);
+        if (window.__calError) window.__calError(err && err.stack ? err.stack : String(err));
+    }
 
     // If opened from the post page's Edit Content button,
     // jump to that post's month and open it.

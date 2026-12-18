@@ -981,3 +981,130 @@
         gap: 7px;
     }
 }
+
+
+/* ========================================
+   CLIENT LOGO UPLOAD + CLIENT LIST AVATAR
+======================================== */
+.ad-logo-field {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+.ad-logo-field > label {
+    color: #454a55;
+    font-size: 11px;
+    font-weight: 600;
+}
+.ad-logo-preview {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-width: 0;
+}
+.ad-logo-thumb {
+    width: 66px;
+    height: 66px;
+    flex: 0 0 66px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border: 1px dashed #d9dce2;
+    border-radius: 10px;
+    background: #f7f8fa;
+    color: #a0a4ad;
+}
+.ad-logo-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #fff;
+}
+.ad-logo-placeholder {
+    font-size: 25px;
+    font-weight: 300;
+}
+.ad-logo-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.ad-logo-copy strong {
+    color: #454a55;
+    font-size: 11px;
+    font-weight: 600;
+}
+.ad-logo-copy small {
+    color: #9298a3;
+    font-size: 10px;
+}
+.ad-logo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-top: 2px;
+}
+.ad-logo-actions input {
+    display: none;
+}
+.ad-logo-actions [hidden] {
+    display: none !important;
+}
+.ad-logo-actions .ad-btn {
+    min-height: 29px;
+    padding: 0 9px;
+    font-size: 10px;
+}
+.ad-client-id {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+}
+.ad-client-avatar {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 9px;
+    background: #fff0f1;
+    color: var(--ad-primary);
+    font-size: 11px;
+    font-weight: 700;
+}
+.ad-client-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #fff;
+}
+.ad-id-copy {
+    min-width: 0;
+    display: block;
+}
+.ad-id-copy b {
+    display: block;
+    overflow: hidden;
+    color: #30343d;
+    font-size: 12px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ad-id-copy > span {
+    display: block;
+    overflow: hidden;
+    margin-top: 6px;
+    color: #9298a3;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+@media (max-width: 560px) {
+    .ad-logo-preview {
+        align-items: flex-start;
+    }
+}

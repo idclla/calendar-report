@@ -39,9 +39,9 @@
     function signOut(loginUrl) { sessionStorage.removeItem(SKEY); if (loginUrl) window.location.replace(loginUrl); }
 
     /* ----- accounts.js logins -> saved data -----
-       Adds every project manager, executive and client listed in accounts.js to the saved data
+       Adds every Account Manager, executive and client listed in accounts.js to the saved data
        if it isn't there yet (matched by email). Existing accounts are never changed, so changed
-       passwords stick. Project managers go first so clients can be linked to their PM. */
+       passwords stick. Account Managers go first so clients can be linked to their PM. */
     function seed() {
         const d = load();
         let changed = false;
@@ -131,7 +131,7 @@
 
     /* Who should hear about something on a client's calendar?
        roles: any of 'client', 'pm' (that client's PM), 'exec' (all executives). The person acting is left out. */
-        function audience(clientId, roles, actor) {
+    function audience(clientId, roles, actor) {
         seed();   // make sure accounts.js executives exist in the saved data
         const d = load();
         const c = d.clients.find(x => x.id === clientId);

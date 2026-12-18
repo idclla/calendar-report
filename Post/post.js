@@ -1,7 +1,7 @@
 /* Post page: one post's details, with the client's revision request shown at the top.
-   Used by clients (view, and see the status of their revision request) and by project managers and executives
+   Used by clients (view, and see the status of their revision request) and by Account Managers and executives
    (view, edit the content right here, and mark a revision request as revised, which notifies the client).
-   Opened as post.html?post=ID (clients) or post.html?client=ID&post=ID (project managers, executives). */
+   Opened as post.html?post=ID (clients) or post.html?client=ID&post=ID (Account Managers, executives). */
 document.addEventListener('DOMContentLoaded', () => {
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ===== WHO IS HERE, AND WHICH POST =====
     const LOGIN_URL = '../login/login.html';
-    const ROLE_LABEL = { pm: 'Project manager', exec: 'Executive', client: 'Client' };
+    const ROLE_LABEL = { pm: 'Account Manager', exec: 'Executive', client: 'Client' };
 
     // Suggestions for the edit form. Anything already used in this client's calendar is added automatically.
     const DEFAULT_CHANNELS = ['Facebook', 'Instagram', 'LinkedIn', 'TikTok', 'YouTube', 'X'];
@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try { return JSON.parse(localStorage.getItem(APPROVAL_KEY)) || {}; }
         catch (e) { return {}; }
     }
-    // Posts are not approved one by one: the client approves the whole month after the project manager sends it.
+    // Posts are not approved one by one: the client approves the whole month after the Account Manager sends it.
     function reviewState(item) {
         if (!isReady(item)) return 'working';
         const a = loadApprovals()[item.date.slice(0, 7)];
@@ -172,8 +172,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const entries = all.slice().reverse();   // newest first
 
         const sub = waiting
-            ? (isClient ? 'Your project manager has been notified.'
-                        : `${esc(pending[pending.length - 1].by || 'The client')} has requested changes to this content.`)
+            ? (isClient ? 'Your Account Manager has been notified.'
+                : `${esc(pending[pending.length - 1].by || 'The client')} has requested changes to this content.`)
             : 'No open revision requests.';
 
         // keep the scroll position when the list redraws
@@ -231,12 +231,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ===== POST DETAILS =====
-    let editing = false;          // the edit form is showing (project manager / executive)
+    let editing = false;          // the edit form is showing (Account Manager / executive)
     let pendingArt;               // edit form artwork: undefined = unchanged, '' = removed, string = new image
 
     const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>';
 
-    // Only the project manager / executive has actions here. The client just reads.
+    // Only the Account Manager / executive has actions here. The client just reads.
     function actionsHtml(item, state) {
         const note = {
             // 'working' covers two cases: the post is incomplete, or it is complete but the month hasn't been sent to the client yet
@@ -313,7 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ${isClient ? '' : `<section class="po-card po-actions">${actionsHtml(item, state)}</section>`}`;
     }
 
-    // ===== EDIT FORM (project manager / executive) =====
+    // ===== EDIT FORM (Account Manager / executive) =====
     function artPreview(src) {
         return src ? `<img src="${esc(src)}" alt="Artwork preview">` : '<div class="po-art-empty">No artwork</div>';
     }
@@ -468,7 +468,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // project managers and executives: mark the revision as done, or edit right here
+        // Account Managers and executives: mark the revision as done, or edit right here
         if (!isClient) {
             if (e.target.closest('[data-mark-revised]')) {
                 markRevised();

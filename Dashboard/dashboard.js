@@ -14,8 +14,7 @@
     const BUDGET_URL = '';   // no Budget page yet. Set a path here and the "Budget & goals" button appears.
 
     const DATA_KEY = 'cc-portal-v2';
-    const ITEMS_KEY = id => 'onepoint-content-items:' + id;
-    const APPROVAL_KEY = id => 'onepoint-content-approvals:' + id;
+    const DONE_STATUSES = ['approved', 'published', 'done'];
     const ROLE_LABEL = { admin: 'Administrator', exec: 'Executive', pm: 'Project manager', client: 'Client' };
 
     const $ = (s, e = document) => e.querySelector(s);
@@ -39,7 +38,7 @@
     }
 
     /* ========================================
-       STYLES (menu + pop-up forms + overview grid)
+       STYLES (menu + pop-up forms)
     ======================================== */
     const CSS = `
 .stats-grid{grid-template-columns:repeat(3,1fr)}
@@ -86,7 +85,54 @@
 .cm-creds b{font-weight:600;word-break:break-all;text-align:right}
 .cm-toast{position:fixed;left:50%;bottom:24px;z-index:10000;padding:10px 18px;border-radius:9px;background:#1c1c1e;color:#fff;font-size:11px;opacity:0;pointer-events:none;transform:translate(-50%,16px);transition:opacity .2s ease,transform .2s ease}
 .cm-toast.show{opacity:1;transform:translate(-50%,0)}
-@media(max-width:600px){.cm-row{grid-template-columns:1fr}}
+/* Client logo upload and preview */
+.cm-logo-field{display:grid;gap:9px}
+.cm-logo-preview{display:flex;align-items:center;gap:12px;min-width:0}
+.cm-logo-thumb{width:64px;height:64px;flex:none;display:grid;place-items:center;overflow:hidden;border:1px dashed #d8d8d8;border-radius:12px;background:#f7f7f7;color:#999}
+.cm-logo-thumb img{width:100%;height:100%;object-fit:contain;background:#fff}
+.cm-logo-thumb svg{width:22px;height:22px}
+.cm-logo-copy{display:grid;gap:4px;min-width:0}
+.cm-logo-copy strong{font-size:11px;font-weight:600;color:#444}
+.cm-logo-copy span{font-size:10px;line-height:1.5;color:#959595}
+.cm-logo-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cm-logo-actions input{display:none}
+.cm-logo-actions .cm-btn{padding:7px 10px}
+.cm-logo-remove{display:none}
+.cm-logo-remove.visible{display:inline-flex}
+.client-avatar.has-logo{padding:3px;background:#fff;border:1px solid #ededed;overflow:hidden}
+.client-avatar.has-logo img{width:100%;height:100%;object-fit:contain;border-radius:7px}
+html[data-theme=dark] .cm-logo-thumb{background:#111113;border-color:#414149;color:#777}
+html[data-theme=dark] .cm-logo-thumb img{background:#fff}
+html[data-theme=dark] .cm-logo-copy strong{color:#ececee}
+html[data-theme=dark] .client-avatar.has-logo{background:#fff;border-color:#34343a}
+/* Social media icons on the client cards (links come from the admin page) */
+.client-socials{display:flex;flex-wrap:wrap;gap:8px;margin-top:-6px}
+.client-social{width:30px;height:30px;display:grid;place-items:center;border:1px solid #e8e8e8;border-radius:8px;background:#fff;color:var(--soc,#555);transition:border-color .15s ease,transform .15s ease}
+.client-social svg{width:15px;height:15px}
+.client-social:hover{border-color:currentColor;transform:translateY(-1px)}
+html[data-theme=dark] .client-social{background:#202025;border-color:#383840;color:var(--soc,#c8c8ce)}
+.cm-soc-field{display:grid;gap:9px}
+.cm-soc-title{color:#444;font-size:11px;font-weight:600}
+.cm-soc-title em{margin-left:4px;color:#a3a3a3;font-size:10px;font-style:normal;font-weight:400}
+.cm-soc-list{display:grid;gap:8px}
+.cm-soc-row{display:grid;grid-template-columns:38px 124px minmax(0,1fr) 30px;align-items:center;gap:8px}
+.cm-soc-ico{width:38px;height:38px;display:grid;place-items:center;border:1px solid #e0e0e0;border-radius:9px;background:#fff}
+.cm-soc-ico svg{width:17px;height:17px}
+.cm-soc-row select{width:100%;height:38px;padding:0 8px;border:1px solid #e0e0e0;border-radius:9px;background:#fff;color:#2f2f2f;font:inherit;font-size:12px}
+.cm-soc-row select:focus{outline:none;border-color:#d4202c}
+.cm-soc-row input{height:38px}
+.cm-soc-del{width:30px;height:30px;border:0;border-radius:8px;background:none;color:#777;font-size:18px;line-height:1;cursor:pointer}
+.cm-soc-del:hover{background:#fdeced;color:#d4202c}
+.cm-soc-add{justify-self:start}
+html[data-theme=dark] .cm-soc-title{color:#ececee}
+html[data-theme=dark] .cm-soc-ico{background:#111113;border-color:#383840}
+html[data-theme=dark] .cm-soc-row select{background:#111113;border-color:#383840;color:#ececee}
+html[data-theme=dark] .cm-soc-del:hover{background:#303037}
+@media(max-width:600px){.cm-row{grid-template-columns:1fr}
+.cm-soc-row{grid-template-columns:38px minmax(0,1fr) 30px}
+.cm-soc-row input{grid-column:2;grid-row:1}
+.cm-soc-del{grid-column:3;grid-row:1}
+.cm-soc-row select{grid-column:2/4;grid-row:2}}
 @media(prefers-reduced-motion:reduce){.cm-toast{transition:none}}`;
 
     function ensureStyles() {
@@ -199,83 +245,18 @@
        CALENDAR NUMBERS (read from each client's saved calendar)
     ======================================== */
 
-    /* A post is complete once it has a caption and either artwork or a video link (same rule as the calendar). */
-    const isReady = item => !!(item.caption && item.caption.trim()) && !!(item.artwork || item.videoUrl);
-    /* A revision request is "current" only while it is still waiting for the PM:
-       not marked as revised (resolvedAt / revisedAt / resolved) and not withdrawn by the client. */
-    const isOpenRevision = c => c.kind === 'revision' && !c.resolvedAt && !c.revisedAt && !c.resolved && !c.withdrawnAt;
-    /* Only the latest request on a post counts, so earlier revised requests never add to the number. */
-    const needsRevision = item => {
-        const last = (item.comments || []).filter(c => c.kind === 'revision').pop();
-        return !!last && isOpenRevision(last);
-    };
-
-    /* One client's numbers:
-       total        all content created
-       complete     posts that have a caption and artwork or video
-       incomplete   total - complete
-       revisions    posts whose latest revision request is still waiting (not marked as revised, not withdrawn)
-       awaiting     calendars (months) sent to the client and not approved yet
-       approved     calendars (months) the client approved
-       approvedNow  approved calendars for the current month */
-    function clientStats(client) {
-        const raw = readJSON(ITEMS_KEY(client.id), []);
-        const items = Array.isArray(raw) ? raw : [];
-        const approvals = readJSON(APPROVAL_KEY(client.id), {}) || {};
-
-        const total = items.length;
-        const complete = items.filter(isReady).length;
-        const revisions = items.filter(needsRevision).length;
-
-        /* group posts by month ("2026-12") and work out each month's status like the client portal does */
-        const months = {};
-        items.forEach(i => {
-            const mk = (i.date || '').slice(0, 7);
-            if (mk) (months[mk] = months[mk] || []).push(i);
-        });
-        const thisMonth = new Date().toISOString().slice(0, 7);
-        let awaiting = 0, approved = 0, approvedNow = 0;
-        Object.keys(months).forEach(mk => {
-            if (!months[mk].every(isReady)) return;          // still being prepared
-            const a = approvals[mk];
-            if (a && a.status === 'approved') { approved++; if (mk === thisMonth) approvedNow++; }
-            else if (a && a.status === 'submitted') awaiting++;
-        });
-
+    /* Progress = share of the client's content posts that are approved or published. */
+    function clientStats(client, posts) {
+        const mine = posts.filter(p => p.clientId === client.id && p.type !== 'activity');
+        const done = mine.filter(p => DONE_STATUSES.includes(p.status)).length;
+        const count = status => mine.filter(p => p.status === status).length;
         return {
-            total, complete, incomplete: total - complete,
-            pct: total ? Math.round(complete / total * 100) : 0,
-            revisions, awaiting, approved, approvedNow
+            total: mine.length,
+            done,
+            pct: mine.length ? Math.round(done / mine.length * 100) : 0,
+            pending: count('pending'),
+            revisions: count('revision')
         };
-    }
-
-    /* The clients this person is allowed to see */
-    function visibleClients(data) {
-        let clients = Array.isArray(data.clients) ? data.clients : [];
-        if (me.role === 'client') clients = clients.filter(c => c.id === me.id);   // clients only ever see themselves
-        if (me.role === 'pm') clients = clients.filter(c => c.pmId === me.id);     // project managers only see their own clients
-        return clients;
-    }
-
-    /* ========================================
-       OVERVIEW: total clients, calendars awaiting approval, calendars approved
-    ======================================== */
-    function renderOverview(clients) {
-        let awaiting = 0, approved = 0, approvedNow = 0;
-        clients.forEach(c => {
-            const s = clientStats(c);
-            awaiting += s.awaiting;
-            approved += s.approved;
-            approvedNow += s.approvedNow;
-        });
-
-        const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-        set('statClients', two(clients.length));
-        set('statClientsNote', me.role === 'pm' ? 'Under your management' : 'Across all project managers');
-        set('statAwaiting', two(awaiting));
-        set('statAwaitingNote', 'Waiting for client approval');
-        set('statApproved', two(approved));
-        set('statApprovedNote', `${approvedNow} for this month`);
     }
 
     /* ========================================
@@ -288,19 +269,20 @@
         const q = '?client=' + encodeURIComponent(client.id);
         const site = /^https?:\/\//i.test(client.website || '') ? client.website : '';
         const contact = [client.phone ? esc(client.phone) : '',
-            site ? `<a href="${esc(site)}" target="_blank" rel="noopener">${esc(site.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''))}</a>` : '']
+        site ? `<a href="${esc(site)}" target="_blank" rel="noopener">${esc(site.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''))}</a>` : '']
             .filter(Boolean).join(' · ');
 
         return `
         <article class="dashboard-card client-card">
             <div class="client-head">
-                <div class="client-avatar" aria-hidden="true">${esc(initials)}</div>
+                <div class="client-avatar${client.logo ? " has-logo" : ""}" aria-hidden="true">${client.logo ? `<img src="${esc(client.logo)}" alt="">` : esc(initials)}</div>
                 <div class="client-id">
                     <h3>${esc(name)}</h3>
                     <p>${esc(client.email || '')}</p>
                 </div>
             </div>
             <p class="client-contact${contact ? '' : ' empty'}">${contact || 'No contact details'}</p>
+            ${socialIcons(client)}
 
             <div class="client-chips">
                 <span title="Total content created"><b>${s.total}</b> content</span>
@@ -332,7 +314,13 @@
         const grid = document.getElementById('clientGrid');
         if (!grid) return;
 
-        const clients = visibleClients(loadData());
+        ensureStyles();
+
+        const data = loadData();
+        let clients = Array.isArray(data.clients) ? data.clients : [];
+        if (me.role === 'client') clients = clients.filter(c => c.id === me.id);   // clients only ever see themselves
+        if (me.role === 'pm') clients = clients.filter(c => c.pmId === me.id);     // project managers only see their own clients
+        const posts = Array.isArray(data.posts) ? data.posts : [];
         const q = ($('#clientSearch')?.value || '').trim().toLowerCase();
         const shown = clients.filter(c => (c.name || '').toLowerCase().includes(q));
 
@@ -345,7 +333,7 @@
     }
 
     /* ========================================
-       ADD CLIENT (project managers only)
+       ADD CLIENT (Account Managers only)
     ======================================== */
     const genPw = () => {
         const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -390,9 +378,58 @@
         return { name, email, password, phone, website };
     }
 
+    /* Resize and compress uploaded logos before storing them in localStorage. */
+    function compressClientLogo(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('File read failed'));
+            reader.onload = () => {
+                const img = new Image();
+                img.onerror = () => reject(new Error('Image decode failed'));
+                img.onload = () => {
+                    const max = 320;
+                    const scale = Math.min(1, max / Math.max(img.width, img.height));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(img.width * scale));
+                    canvas.height = Math.max(1, Math.round(img.height * scale));
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return reject(new Error('Canvas unavailable'));
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    resolve(canvas.toDataURL('image/webp', 0.82));
+                };
+                img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    /* One row of the "social media & links" list */
+    function socialRow() {
+        return `
+            <div class="cm-soc-row">
+                <span class="cm-soc-ico" data-ico style="color:#555">${Social.icon('website')}</span>
+                <select class="cm-soc-sel" aria-label="Platform">
+                    <option value="">Auto-detect</option>
+                    ${Social.PLATFORMS.map(p => `<option value="${p.key}">${p.label}</option>`).join('')}
+                </select>
+                <input class="cm-soc-url" type="text" inputmode="url" autocomplete="off"
+                    placeholder="Paste the link, e.g. instagram.com/yourbrand">
+                <button type="button" class="cm-soc-del" data-soc-remove aria-label="Remove link">×</button>
+            </div>`;
+    }
+
+    function refreshSocialIcon(row) {
+        const key = row.querySelector('.cm-soc-sel').value || Social.guess(row.querySelector('.cm-soc-url').value);
+        const ico = row.querySelector('[data-ico]');
+        ico.innerHTML = Social.icon(key);
+        ico.style.color = Social.color(key) || '#555';
+    }
+
     function openClientForm() {
         if (me.role !== 'pm') return;
 
+        let selectedLogo = "";
         const sheet = openModal(`
             <div class="cm-head">
                 <div><h2>Add client</h2><p>Create their login, then share the details with them.</p></div>
@@ -401,6 +438,23 @@
             <form class="cm-form" id="clientForm" novalidate>
                 <label>Client name<input id="cf-name" autocomplete="off"></label>
                 <label>Login email<input id="cf-email" type="email" autocomplete="off"></label>
+                <div class="cm-logo-field">
+                    <label>Client logo / profile image <em>Optional</em></label>
+                    <div class="cm-logo-preview">
+                        <div class="cm-logo-thumb" id="cf-logo-preview" aria-label="Logo preview">
+                            <i data-lucide="image"></i>
+                        </div>
+                        <div class="cm-logo-copy">
+                            <strong>Use the client's official logo</strong>
+                            <span>PNG, JPG or WebP. It will appear on their client card.</span>
+                            <div class="cm-logo-actions">
+                                <input id="cf-logo" type="file" accept="image/png,image/jpeg,image/webp">
+                                <button type="button" class="cm-btn" data-logo-upload><i data-lucide="upload"></i> Upload logo</button>
+                                <button type="button" class="cm-btn cm-logo-remove" id="cf-logo-remove" data-logo-remove>Remove</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <div class="cm-row">
                     <label>Contact number <em>Optional</em>
                         <input id="cf-phone" type="tel" autocomplete="off" placeholder="e.g. +63 912 345 6789">
@@ -408,6 +462,12 @@
                     <label>Website <em>Optional</em>
                         <input id="cf-web" inputmode="url" autocomplete="off" placeholder="e.g. www.example.com">
                     </label>
+                </div>
+                <div class="cm-soc-field">
+                    <span class="cm-soc-title">Social media &amp; links <em>Optional</em></span>
+                    <div class="cm-soc-list" id="cf-soc-list"></div>
+                    <button type="button" class="cm-btn cm-soc-add" data-soc-add><i data-lucide="plus"></i> Add social media platform</button>
+                    <p class="cm-hint">Just paste the link. The icon is picked automatically.</p>
                 </div>
                 <label>Temporary password
                     <span class="cm-pw">
@@ -425,9 +485,57 @@
             </form>`);
         $('#cf-name', sheet).focus();
 
+        const onSocialChange = e => {
+            const row = e.target.closest('.cm-soc-row');
+            if (row) refreshSocialIcon(row);
+        };
+        sheet.addEventListener('input', onSocialChange);
+        sheet.addEventListener('change', onSocialChange);
+
         sheet.addEventListener('click', e => {
-            if (e.target.closest('[data-gen]')) $('#cf-pw', sheet).value = genPw();
+            if (e.target.closest('[data-soc-add]')) {
+                const list = $('#cf-soc-list', sheet);
+                list.insertAdjacentHTML('beforeend', socialRow());
+                list.lastElementChild.querySelector('.cm-soc-url').focus();
+            }
+            else if (e.target.closest('[data-soc-remove]')) e.target.closest('.cm-soc-row').remove();
+            else if (e.target.closest('[data-gen]')) $('#cf-pw', sheet).value = genPw();
             else if (e.target.closest('[data-copy]')) copyLogin($('#cf-email', sheet).value.trim(), $('#cf-pw', sheet).value.trim());
+            else if (e.target.closest('[data-logo-upload]')) $('#cf-logo', sheet).click();
+            else if (e.target.closest('[data-logo-remove]')) {
+                selectedLogo = '';
+                $('#cf-logo', sheet).value = '';
+                $('#cf-logo-preview', sheet).innerHTML = '<i data-lucide="image"></i>';
+                $('#cf-logo-remove', sheet).classList.remove('visible');
+                icons();
+            }
+        });
+
+        $('#cf-logo', sheet).addEventListener('change', async e => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const err = $('#cf-err', sheet);
+            err.textContent = '';
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                err.textContent = 'Choose a PNG, JPG or WebP image.';
+                e.target.value = '';
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                err.textContent = 'The logo must be 5 MB or smaller.';
+                e.target.value = '';
+                return;
+            }
+
+            try {
+                selectedLogo = await compressClientLogo(file);
+                $('#cf-logo-preview', sheet).innerHTML = `<img src="${selectedLogo}" alt="Selected client logo">`;
+                $('#cf-logo-remove', sheet).classList.add('visible');
+            } catch (error) {
+                selectedLogo = '';
+                e.target.value = '';
+                err.textContent = 'Could not read that image. Please try another file.';
+            }
         });
 
         $('#clientForm', sheet).addEventListener('submit', e => {
@@ -442,6 +550,23 @@
                 return;
             }
 
+            const socials = [];
+            const seenLinks = new Set();
+            for (const row of sheet.querySelectorAll('#cf-soc-list .cm-soc-row')) {
+                const input = row.querySelector('.cm-soc-url');
+                const raw = input.value.trim();
+                if (!raw) continue;
+                const link = Social.normalize(raw);
+                if (!link) {
+                    err.textContent = 'One of the social media links isn’t a valid web address.';
+                    input.focus();
+                    return;
+                }
+                if (seenLinks.has(link)) continue;
+                seenLinks.add(link);
+                socials.push({ platform: row.querySelector('.cm-soc-sel').value || Social.guess(link), url: link });
+            }
+
             data.nextId = data.nextId || 1;
             data.clients = data.clients || [];
             data.posts = data.posts || [];
@@ -453,9 +578,11 @@
                 email: result.email,
                 password: result.password,
                 pwChanged: false,
-                pmId: me.id,   // a project manager's new clients are always theirs
+                pmId: me.id,   // a Account Manager's new clients are always theirs
                 phone: result.phone,
-                website: result.website
+                website: result.website,
+                socials,
+                logo: selectedLogo
             });
 
             if (!saveData(data)) { err.textContent = 'Storage is full. The client could not be saved.'; return; }
@@ -495,10 +622,8 @@
     document.addEventListener('input', e => {
         if (e.target.id === 'clientSearch') renderClients();
     });
-    /* Keep the numbers current if another tab changes the accounts or a client's calendar */
-    window.addEventListener('storage', e => {
-        if (e.key === DATA_KEY || (e.key || '').startsWith('onepoint-content-')) renderClients();
-    });
+    /* Keep the cards current if another tab changes the data */
+    window.addEventListener('storage', e => { if (e.key === DATA_KEY) renderClients(); });
 
     /* Only project managers add clients (admins do it from the admin page) */
     if (me.role !== 'pm') { const b = $('#addClientBtn'); if (b) b.style.display = 'none'; }

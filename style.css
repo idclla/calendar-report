@@ -565,6 +565,7 @@ select {
     }
 
 }
+
 /* BRAND INFO */
 .brand-info {
     display: flex;
@@ -610,7 +611,7 @@ html[data-theme="dark"] {
     --grey-text: #c0c0c8;
     --grey-muted: #85858f;
     --ink: #ececee;
-    --red-soft: rgba(212,32,44,.18);
+    --red-soft: rgba(212, 32, 44, .18);
 }
 
 /* Main background */
@@ -667,7 +668,7 @@ html[data-theme="dark"] .clock-row {
 }
 
 html[data-theme="dark"] .clock-row.home {
-    background: rgba(212,32,44,.16);
+    background: rgba(212, 32, 44, .16);
 }
 
 html[data-theme="dark"] .clock-city,
@@ -705,7 +706,7 @@ html[data-theme="dark"] .footer-link.logout {
 }
 
 html[data-theme="dark"] .footer-link.logout:hover {
-    background: rgba(212,32,44,.18);
+    background: rgba(212, 32, 44, .18);
     color: #ff8b93;
 }
 
