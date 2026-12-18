@@ -5497,3 +5497,234 @@ html[data-theme="dark"] .mp-month.selected.has::after {
     font-size: 8px;
     padding: 2px 4px;
 }
+
+/* =====================================================================
+   NEW: ICON-ONLY CHANNEL CHIPS + PER-CHANNEL BUDGETS
+   ===================================================================== */
+.channel-chip.icon-chip {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 50%;
+}
+
+.channel-chip.icon-chip .ch-icon,
+.channel-chip.icon-chip .ch-icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.channel-chip.icon-chip .ch-icon.letter {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+}
+
+/* name on hover */
+.channel-chip.icon-chip::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: #222;
+    color: #fff;
+    font: 500 11px/1.2 sans-serif;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .12s;
+    z-index: 10;
+}
+
+.channel-chip.icon-chip:hover::after,
+.channel-chip.icon-chip:focus-visible::after {
+    opacity: 1;
+}
+
+/* remove "×" only shows on hover */
+.channel-chip.icon-chip .chip-x {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    display: none;
+    place-items: center;
+    border: 1px solid #ddd;
+    background: #fff;
+    font-size: 12px;
+    opacity: 1;
+}
+
+.channel-chip.icon-chip:hover .chip-x {
+    display: grid;
+}
+
+.cur-select {
+    height: 30px !important;
+    width: auto !important;
+    min-width: 72px;
+    padding: 0 28px 0 10px !important;
+    font-size: 12px !important;
+}
+
+.channel-budgets {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cb-row {
+    display: grid;
+    grid-template-columns: minmax(110px, 1fr) minmax(0, 1.4fr);
+    align-items: center;
+    gap: 12px;
+}
+
+.cb-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    font-size: 13px;
+    color: #333;
+}
+
+.cb-name .ch-icon,
+.cb-name .ch-icon svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.cb-name .ch-icon.letter {
+    font-size: 10px;
+}
+
+.budget-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: #e8f5ee;
+    color: #16845b;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.budget-total strong {
+    font-size: 16px;
+}
+
+/* dark mode */
+html[data-theme="dark"] .cb-name {
+    color: #E4E4E7;
+}
+
+html[data-theme="dark"] .budget-total {
+    background: rgba(22, 132, 91, .18);
+    color: #5fd3a3;
+}
+
+html[data-theme="dark"] .channel-chip.icon-chip .chip-x {
+    background: #29292F;
+    border-color: #3A3A42;
+}
+
+/* black brand logos (X, TikTok, Threads) vanish on dark backgrounds */
+html[data-theme="dark"] .ch-icon[data-brand="x"],
+html[data-theme="dark"] .ch-icon[data-brand="tiktok"],
+html[data-theme="dark"] .ch-icon[data-brand="threads"] {
+    color: #F4F4F5 !important;
+}
+
+/* =====================================================================
+   WIDER "ADD / EDIT CONTENT" MODAL
+   ===================================================================== */
+#contentModal .modal {
+    max-width: 1180px;
+}
+
+#contentModal .modal-head,
+#contentModal .modal-foot {
+    padding-left: 36px;
+    padding-right: 36px;
+}
+
+@media (min-width: 801px) {
+    #contentModal .modal-body {
+        grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+        gap: 40px;
+        padding: 26px 36px;
+    }
+
+    /* Budget rows get more room for the amount field */
+    #contentModal .cb-row {
+        grid-template-columns: minmax(150px, 1fr) minmax(0, 1.6fr);
+        gap: 16px;
+    }
+}
+
+@media (max-width: 800px) {
+
+    #contentModal .modal-head,
+    #contentModal .modal-foot {
+        padding-left: 20px;
+        padding-right: 20px;
+    }
+}
+
+/* CTA LINK INPUT (matches the video link input) */
+#fCta {
+    display: block;
+    width: 100%;
+    height: 42px;
+    padding: 0 13px 0 38px;
+    border: 1px solid #e5e5e5;
+    border-radius: 8px;
+    background-color: #fff;
+    color: #333;
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
+}
+
+#fCta::placeholder {
+    color: #aaa;
+    font-size: 11px;
+}
+
+#fCta:focus {
+    border-color: #d4202c;
+    box-shadow: 0 0 0 3px rgba(212, 32, 44, 0.10);
+}
+
+#fCta.invalid {
+    border-color: #dc1e2d;
+}
+
+.cta-input-wrap::before {
+    content: "↗";
+    font-weight: 700;
+}
+
+.cta-label {
+    margin-top: 18px;
+}
+
+.cta-label small {
+    margin-left: 6px;
+    color: var(--muted);
+    font-weight: 400;
+}

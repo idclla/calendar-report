@@ -331,24 +331,22 @@
                             </div>
                         </div>
 
-                        <div class="field-row">
-                            <div class="field">
-                                <label for="fBudget">
-                                    Post budget <small>optional</small>
-                                </label>
-
-                                <div class="money-input">
-                                    <select id="fBudgetCur" aria-label="Currency">
-                                        <option value="A$">A$</option>
-                                        <option value="₱">₱</option>
-                                    </select>
-                                    <input type="text" id="fBudget" inputmode="decimal" placeholder="0">
-                                </div>
-
-                                <p class="help">Planned paid spend for this post.</p>
+                        <!-- PER-CHANNEL BUDGETS -->
+                        <div class="field">
+                            <div class="label-row">
+                                <label>Budget per channel <small>optional</small></label>
+                                <select id="fBudgetCur" class="cur-select" aria-label="Currency">
+                                    <option value="A$">A$</option>
+                                    <option value="₱">₱</option>
+                                </select>
                             </div>
 
-                            <div></div>
+                            <div id="channelBudgets" class="channel-budgets"></div>
+
+                            <div class="budget-total">
+                                <span>Total post budget</span>
+                                <strong id="budgetTotal">A$0.00</strong>
+                            </div>
                         </div>
 
                         <div class="field">
@@ -404,7 +402,17 @@
                             <i data-lucide="trash-2"></i> Remove artwork
                         </button>
 
-                        <p class="help">PNG, JPG or WebP · up to 2 MB</p>
+                        <p class="help">PNG, JPG or WebP · up to 10 MB</p>
+
+                        <label class="plain-label cta-label" for="fCta">
+                            CTA link <small>optional</small>
+                        </label>
+
+                        <div class="video-input-wrap cta-input-wrap">
+                            <input type="url" id="fCta" placeholder="https://yourwebsite.com/offer">
+                        </div>
+
+                        <p class="help">Where the post sends people, such as a landing page or booking link.</p>
 
                         <label class="plain-label video-label" for="fVideo">
                             Or a video link
