@@ -5728,3 +5728,310 @@ html[data-theme="dark"] .ch-icon[data-brand="threads"] {
     color: var(--muted);
     font-weight: 400;
 }
+
+/* =====================================================================
+   3 MONTH CAMPAIGN
+   ===================================================================== */
+.cal-nav {
+    flex-wrap: wrap;
+}
+
+.campaign-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+.campaign-btn.active {
+    border-color: #e5b6ba;
+    background: #fff6f6;
+    color: var(--red-dark);
+}
+
+/* strip under the toolbar */
+.campaign-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 9px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--red-soft);
+    color: var(--red-dark);
+    font-size: 12px;
+}
+
+.campaign-strip .spacer {
+    flex: 1;
+}
+
+.cs-badge {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+}
+
+.cs-segs {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.cs-seg {
+    width: 26px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(212, 32, 44, .2);
+}
+
+.cs-seg.on {
+    background: var(--red);
+}
+
+.cs-text {
+    font-weight: 600;
+}
+
+.cs-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--red-dark);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.cs-link.danger {
+    color: var(--danger);
+}
+
+/* picker popup */
+.cp-body {
+    padding: 20px 28px 8px;
+    overflow-y: auto;
+}
+
+.cp-year {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.cp-year strong {
+    font-size: 18px;
+    letter-spacing: -.3px;
+}
+
+.cp-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.cp-month {
+    position: relative;
+    height: 56px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+
+.cp-month:hover {
+    border-color: #e5b6ba;
+}
+
+.cp-month.preview {
+    border-color: var(--red);
+    background: var(--red-soft);
+    color: var(--red-dark);
+}
+
+.cp-month.in-campaign {
+    border-color: #f1c6ca;
+    background: var(--red-soft);
+    color: var(--red-dark);
+}
+
+.cp-month.is-start {
+    border-color: var(--red);
+    background: var(--red);
+    color: #fff;
+    font-weight: 600;
+}
+
+.cp-month.has::after {
+    content: "";
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 50%;
+    background: var(--red);
+}
+
+.cp-month.is-start.has::after {
+    background: #fff;
+}
+
+.cp-month:focus-visible {
+    outline: 2px solid var(--red);
+    outline-offset: 2px;
+}
+
+.cp-preview {
+    min-height: 20px;
+    margin: 14px 0 6px;
+    color: var(--red-dark);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+}
+
+@media (max-width: 520px) {
+    .cp-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .cp-body {
+        padding: 16px 16px 4px;
+    }
+}
+
+/* dark mode */
+html[data-theme="dark"] .campaign-btn.active {
+    border-color: #E3263E !important;
+    background: rgba(227, 38, 62, .18) !important;
+    color: #FF8D9A !important;
+}
+
+html[data-theme="dark"] .campaign-strip {
+    background: rgba(227, 38, 62, .14);
+    border-bottom-color: #34343A;
+    color: #FF9AA5;
+}
+
+html[data-theme="dark"] .cs-seg {
+    background: rgba(255, 255, 255, .15);
+}
+
+html[data-theme="dark"] .cs-seg.on {
+    background: #E3263E;
+}
+
+html[data-theme="dark"] .cs-link {
+    color: #FF9AA5;
+}
+
+html[data-theme="dark"] .cs-link.danger {
+    color: #FF7180;
+}
+
+html[data-theme="dark"] .cp-year strong {
+    color: #F4F4F5;
+}
+
+html[data-theme="dark"] .cp-month {
+    background: #29292F;
+    border-color: #3A3A42;
+    color: #E4E4E7;
+}
+
+html[data-theme="dark"] .cp-month:hover {
+    border-color: #E3263E;
+}
+
+html[data-theme="dark"] .cp-month.preview,
+html[data-theme="dark"] .cp-month.in-campaign {
+    background: rgba(227, 38, 62, .2);
+    border-color: #E3263E;
+    color: #FF9AA5;
+}
+
+html[data-theme="dark"] .cp-month.is-start {
+    background: #E3263E;
+    color: #fff;
+}
+
+html[data-theme="dark"] .cp-preview {
+    color: #FF9AA5;
+}
+
+/* =====================================================================
+   3 MONTH CAMPAIGN: STACKED MONTHS
+   ===================================================================== */
+.days-grid.campaign-stack {
+    display: block;
+    overflow: visible;
+}
+
+.cm-block {
+    border-bottom: 2px solid var(--line);
+}
+
+.cm-block:last-child {
+    border-bottom: 0;
+}
+
+.cm-head {
+    margin: 0;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--red-soft);
+    color: var(--red-dark);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -.2px;
+}
+
+.cm-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-rows: minmax(104px, auto);
+}
+
+@media (max-width: 800px) {
+    .cm-grid {
+        grid-auto-rows: minmax(84px, auto);
+    }
+}
+
+html[data-theme="dark"] .cm-block {
+    border-bottom-color: #34343A;
+}
+
+html[data-theme="dark"] .cm-head {
+    background: rgba(227, 38, 62, .14);
+    border-bottom-color: #34343A;
+    color: #FF9AA5;
+}
+
+/* Flash today's cell when the Today button is clicked */
+.day-cell.today-flash {
+    animation: todayFlash 1.5s ease !important;
+}
+
+@keyframes todayFlash {
+    0% {
+        box-shadow: inset 0 0 0 3px var(--red);
+        background-color: var(--red-soft);
+    }
+
+    60% {
+        box-shadow: inset 0 0 0 3px var(--red);
+        background-color: var(--red-soft);
+    }
+
+    100% {
+        box-shadow: inset 0 0 0 3px transparent;
+    }
+}

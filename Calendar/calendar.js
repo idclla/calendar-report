@@ -755,22 +755,25 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
 
 
     // ===== CALENDAR =====
-    function renderCalendar() {
-        calendarDays.innerHTML = '';
-
-        const firstDay = new Date(viewYear, viewMonth, 1).getDay();
-        const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    // Draws the cells of ONE month into a container.
+    // stacked = true is used by the 3-month campaign view.
+    function buildMonthCells(year, month, container, visible, todayStr, stacked) {
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
         const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
-        const todayStr = toDateStr(today);
-        const visible = items.filter(matches);
-
-        monthYear.textContent = monthLabel();
 
         for (let i = 0; i < totalCells; i++) {
-            const date = new Date(viewYear, viewMonth, i - firstDay + 1);
+            const date = new Date(year, month, i - firstDay + 1);
             const dateStr = toDateStr(date);
-            const inMonth = date.getMonth() === viewMonth;
+            const inMonth = date.getMonth() === month;
             const dow = date.getDay();
+
+            // In the stacked view, days from other months stay empty
+            // so no post is shown twice.
+            if (stacked && !inMonth) {
+                container.appendChild(el('div', 'day-cell muted'));
+                continue;
+            }
 
             const cell = el('div', 'day-cell');
 
@@ -802,9 +805,6 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
             const MAX_SHOWN = 3;
             const collapsed = dayItems.length > MAX_SHOWN && !expandedDays.has(dateStr);
             const shown = collapsed ? dayItems.slice(0, MAX_SHOWN) : dayItems;
-
-            // 4+ posts on a day: compact cards with no caption.
-            // Once "Show more" is clicked (day is expanded), show full cards with captions.
             const compactDay = dayItems.length >= 4 && !expandedDays.has(dateStr);
 
             shown.forEach(it => {
@@ -837,7 +837,6 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
 
             cell.append(top, events);
 
-            // Drop target: only people who can edit can move content.
             if (canEdit) {
                 cell.addEventListener('dragover', (e) => {
                     if (!draggedId) return;
@@ -870,7 +869,40 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
                 });
             }
 
-            calendarDays.appendChild(cell);
+            container.appendChild(cell);
+        }
+    }
+
+    function renderCalendar() {
+        calendarDays.innerHTML = '';
+
+        const todayStr = toDateStr(today);
+        const visible = items.filter(matches);
+        const start = campaignStart();
+        const stacked = campaignMode && !!start;
+
+        calendarDays.classList.toggle('campaign-stack', stacked);
+
+        if (stacked) {
+            const [sy, sm] = start.split('-').map(Number);
+            monthYear.textContent = campaignRangeLabel(start);
+
+            for (let i = 0; i < 3; i++) {
+                const d = new Date(sy, sm - 1 + i, 1);
+                const block = el('section', 'cm-block');
+
+                block.appendChild(el('h3', 'cm-head',
+                    `${d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} · Month ${i + 1} of 3`));
+
+                const grid = el('div', 'cm-grid');
+                buildMonthCells(d.getFullYear(), d.getMonth(), grid, visible, todayStr, true);
+
+                block.appendChild(grid);
+                calendarDays.appendChild(block);
+            }
+        } else {
+            monthYear.textContent = monthLabel();
+            buildMonthCells(viewYear, viewMonth, calendarDays, visible, todayStr, false);
         }
 
         refreshIcons();
@@ -966,6 +998,7 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
         $('campaignTheme').value = settings.theme[monthKey()] || '';
         $('tagline').value = settings.tagline[monthKey()] || '';
         renderMonthGoals();
+        renderCampaignStrip();
 
         calendarView.classList.toggle('hidden', view !== 'calendar');
         listView.classList.toggle('hidden', view !== 'list');
@@ -996,6 +1029,7 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
 
     // ===== NAVIGATION =====
     $('prevMonth').addEventListener('click', () => {
+        campaignMode = false;
         viewMonth--;
 
         if (viewMonth < 0) {
@@ -1007,6 +1041,7 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
     });
 
     $('nextMonth').addEventListener('click', () => {
+        campaignMode = false;
         viewMonth++;
 
         if (viewMonth > 11) {
@@ -1018,9 +1053,22 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
     });
 
     $('todayBtn').addEventListener('click', () => {
+        campaignMode = false;
         viewYear = today.getFullYear();
         viewMonth = today.getMonth();
+
+        // Switch to List view's month, or Calendar view's grid, then find today's cell.
         renderAll();
+
+        const cell = document.querySelector('.day-cell.today');
+        if (!cell) return;   // List view has no day cells
+
+        cell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        cell.classList.remove('today-flash');
+        void cell.offsetWidth;   // restart the animation if clicked again
+        cell.classList.add('today-flash');
+        setTimeout(() => cell.classList.remove('today-flash'), 1600);
     });
 
     // ===== MONTH PICKER =====
@@ -1086,6 +1134,7 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
             if (isSelected) btn.setAttribute('aria-current', 'true');
 
             btn.addEventListener('click', () => {
+                campaignMode = false;
                 viewYear = pickerYear;
                 viewMonth = m;
                 closeMonthPicker(true);
@@ -1138,6 +1187,226 @@ html[data-theme="dark"] .channel-chip .chip-x:hover,html[data-theme="dark"] .cha
             closeMonthPicker(true);
         }
     });
+
+    // ===== 3 MONTH CAMPAIGN =====
+    const campaignBtn = $('campaignBtn');
+    const campaignStrip = $('campaignStrip');
+    let campaignMode = !!campaignStart();   // true = show all 3 months stacked
+
+    function campaignStart() {
+        const s = settings.campaign && settings.campaign.start;
+        return /^\d{4}-\d{2}$/.test(s || '') ? s : null;
+    }
+
+    // 0, 1 or 2 when (y, m) is inside the campaign. m is 0 to 11.
+    function campaignIndex(startKey, y, m) {
+        const [sy, sm] = startKey.split('-').map(Number);
+        return (y * 12 + m) - (sy * 12 + sm - 1);
+    }
+
+    function campaignRangeLabel(startKey) {
+        const [sy, sm] = startKey.split('-').map(Number);
+        const first = new Date(sy, sm - 1, 1);
+        const last = new Date(sy, sm + 1, 1);
+        const a = first.toLocaleDateString('en-US', { month: 'short' });
+        const b = last.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        return first.getFullYear() === last.getFullYear()
+            ? `${a} – ${b}`
+            : `${a} ${first.getFullYear()} – ${b}`;
+    }
+
+    function setCampaign(startKey) {
+        if (startKey) settings.campaign = { start: startKey };
+        else delete settings.campaign;
+        campaignMode = !!startKey;   // picking a month shows all 3 months
+        saveSettingsOnly();
+    }
+
+    function renderCampaignStrip() {
+        const start = campaignStart();
+
+        campaignStrip.innerHTML = '';
+        campaignStrip.classList.toggle('hidden', !start);
+        campaignBtn.classList.toggle('active', !!start);
+        if (!start) return;
+
+        const idx = campaignIndex(start, viewYear, viewMonth);
+        const inside = idx >= 0 && idx < 3;
+
+        const segs = el('span', 'cs-segs');
+        for (let i = 0; i < 3; i++) {
+            segs.appendChild(el('span', 'cs-seg' + ((campaignMode || (inside && i === idx)) ? ' on' : '')));
+        }
+
+        campaignStrip.append(
+            el('strong', 'cs-badge', '3-MONTH CAMPAIGN'),
+            segs,
+            el('span', 'cs-text', campaignMode
+                ? `Showing all 3 months · ${campaignRangeLabel(start)}`
+                : inside
+                    ? `Month ${idx + 1} of 3 · ${campaignRangeLabel(start)}`
+                    : `Runs ${campaignRangeLabel(start)}`),
+            el('span', 'spacer')
+        );
+
+        const toggle = el('button', 'cs-link', campaignMode ? 'View single month' : 'View all 3 months');
+        toggle.type = 'button';
+        toggle.addEventListener('click', () => {
+            campaignMode = !campaignMode;
+
+            // Leaving the 3-month view: land on the campaign's first month if needed.
+            if (!campaignMode && !inside) {
+                const [sy, sm] = start.split('-').map(Number);
+                viewYear = sy;
+                viewMonth = sm - 1;
+            }
+
+            renderAll();
+        });
+        campaignStrip.appendChild(toggle);
+
+        if (canEdit) {
+            const change = el('button', 'cs-link', 'Change');
+            change.type = 'button';
+            change.addEventListener('click', openCampaignPicker);
+
+            const clear = el('button', 'cs-link danger', 'Clear');
+            clear.type = 'button';
+            clear.addEventListener('click', () => {
+                if (!confirm('Clear the 3-month campaign?')) return;
+                setCampaign(null);
+                renderAll();
+            });
+
+            campaignStrip.append(change, clear);
+        }
+    }
+
+    function openCampaignPicker() {
+        if (!canEdit) return;
+
+        const current = campaignStart();
+        let pickYear = current ? Number(current.slice(0, 4)) : viewYear;
+
+        const overlay = el('div', 'modal-overlay show');
+        overlay.innerHTML = `
+            <div class="modal campaign-modal" role="dialog" aria-modal="true" aria-labelledby="cpTitle" style="max-width:640px">
+                <div class="modal-head">
+                    <div>
+                        <span class="eyebrow">CAMPAIGN PLANNER</span>
+                        <h2 id="cpTitle">Start your 3-month campaign</h2>
+                    </div>
+                    <button class="close-btn" type="button" data-x aria-label="Close"><i data-lucide="x"></i></button>
+                </div>
+                <div class="cp-body">
+                    <p class="help top">Pick the month your campaign begins. It runs for that month and the next two.</p>
+                    <div class="cp-year">
+                        <button type="button" class="mp-nav" id="cpPrev" aria-label="Previous year"><i data-lucide="chevron-left"></i></button>
+                        <strong id="cpYear"></strong>
+                        <button type="button" class="mp-nav" id="cpNext" aria-label="Next year"><i data-lucide="chevron-right"></i></button>
+                    </div>
+                    <div class="cp-grid" id="cpGrid"></div>
+                    <p class="cp-preview" id="cpPreview"></p>
+                </div>
+                <div class="modal-foot">
+                    <button type="button" class="btn-danger hidden" id="cpClear"><i data-lucide="trash-2"></i> Clear campaign</button>
+                    <div class="spacer"></div>
+                    <button type="button" class="btn-outline" data-x>Cancel</button>
+                </div>
+            </div>`;
+
+        document.body.appendChild(overlay);
+
+        const grid = overlay.querySelector('#cpGrid');
+        const preview = overlay.querySelector('#cpPreview');
+        const clearBtn = overlay.querySelector('#cpClear');
+
+        const defaultPreview = () => {
+            preview.textContent = current
+                ? `Current campaign: ${campaignRangeLabel(current)}`
+                : 'Hover a month to preview the 3 months.';
+        };
+
+        const close = () => {
+            overlay.remove();
+            document.removeEventListener('keydown', onKey);
+        };
+
+        const onKey = (e) => { if (e.key === 'Escape') close(); };
+        document.addEventListener('keydown', onKey);
+
+        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
+        overlay.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', close));
+
+        clearBtn.classList.toggle('hidden', !current);
+        clearBtn.addEventListener('click', () => {
+            setCampaign(null);
+            close();
+            renderAll();
+        });
+
+        function draw() {
+            overlay.querySelector('#cpYear').textContent = pickYear;
+            grid.innerHTML = '';
+
+            const buttons = [];
+
+            for (let m = 0; m < 12; m++) {
+                const key = `${pickYear}-${pad(m + 1)}`;
+                const name = new Date(2000, m, 1).toLocaleDateString('en-US', { month: 'long' });
+
+                const inCurrent = current && campaignIndex(current, pickYear, m) >= 0 && campaignIndex(current, pickYear, m) < 3;
+                const isStart = current === key;
+
+                const btn = el('button',
+                    'cp-month' +
+                    (inCurrent ? ' in-campaign' : '') +
+                    (isStart ? ' is-start' : '') +
+                    (monthHasContent(pickYear, m) ? ' has' : ''),
+                    name
+                );
+                btn.type = 'button';
+                btn.setAttribute('aria-label', `Start campaign in ${name} ${pickYear}`);
+
+                const showPreview = () => {
+                    buttons.forEach((b, j) => b.classList.toggle('preview', j >= m && j <= m + 2));
+                    preview.textContent = `Campaign: ${campaignRangeLabel(key)}`;
+                };
+                const hidePreview = () => {
+                    buttons.forEach(b => b.classList.remove('preview'));
+                    defaultPreview();
+                };
+
+                btn.addEventListener('mouseenter', showPreview);
+                btn.addEventListener('focus', showPreview);
+                btn.addEventListener('mouseleave', hidePreview);
+                btn.addEventListener('blur', hidePreview);
+
+                btn.addEventListener('click', () => {
+                    setCampaign(key);
+                    viewYear = pickYear;
+                    viewMonth = m;
+                    close();
+                    renderAll();
+                });
+
+                buttons.push(btn);
+                grid.appendChild(btn);
+            }
+
+            defaultPreview();
+            refreshIcons();
+        }
+
+        overlay.querySelector('#cpPrev').addEventListener('click', () => { pickYear--; draw(); });
+        overlay.querySelector('#cpNext').addEventListener('click', () => { pickYear++; draw(); });
+
+        draw();
+        const first = grid.querySelector('.is-start') || grid.querySelector('.cp-month');
+        if (first) first.focus();
+    }
+
+    campaignBtn.addEventListener('click', openCampaignPicker);
 
     document.querySelectorAll('.view-toggle button').forEach(btn => {
         btn.addEventListener('click', () => {
